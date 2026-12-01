@@ -48,7 +48,19 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
 }
 
 type Slide = { gift: GiftStory; section: string };
-type Drag = { id: number; x: number; y: number; horizontal: boolean };
+type Drag = { id: number; x: number; y: number; time: number; horizontal: boolean };
+
+function cardPose(front: boolean, direction: number, progress: number) {
+  const rest = 1 - progress;
+  if (!front) return {
+    transform: `translate3d(${direction * 15 * rest}%,${13 * rest}px,0) rotate(${direction * 2.6 * rest}deg) scale(${1 - .075 * rest})`,
+  };
+  // The last part of the throw clears the outer shadow, including on tall phone screens.
+  const travel = progress + .24 * progress ** 3;
+  return {
+    transform: `translate3d(${-direction * 100 * travel}%,${-10 * Math.sin(Math.PI * progress)}px,0) rotate(${-direction * 7 * progress}deg) scale(${1 - .035 * progress})`,
+  };
+}
 
 function GiftCarousel({ slides }: { slides: Slide[] }) {
   const [index, setIndex] = useState(0);
@@ -57,8 +69,8 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
   const deck = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const displacement = useRef(0);
-  const animation = useRef<Animation | null>(null);
+  const progress = useRef(0);
+  const motions = useRef<Animation[]>([]);
   const queuedSteps = useRef(0);
   const current = Math.min(index, slides.length - 1);
   const { gift } = slides[current];
@@ -70,32 +82,55 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
     observer.observe(deck.current);
     return () => {
       observer.disconnect();
-      animation.current?.cancel();
-      animation.current = null;
+      for (const motion of motions.current) motion.cancel();
+      motions.current = [];
     };
   }, []);
 
-  // Both cards ride the same track, so releasing a drag continues from the finger's position.
+  useEffect(() => {
+    if (!inView || slides.length < 2) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    // Only warm the two small stills. Video belongs exclusively to the selected gift.
+    for (const step of [-1, 1]) {
+      const preview = new Image();
+      preview.fetchPriority = "low";
+      preview.src = `/presentes/capas/${slides[(current + step + slides.length) % slides.length].gift.scene_key}.webp`;
+    }
+  }, [current, inView, slides]);
+
+  function pair(rail: HTMLElement, step: number) {
+    if (!rail.querySelector(`[data-offset="${step}"]`)) flushSync(() => setNeighbor(step));
+    return [rail.querySelector<HTMLElement>('[data-offset="0"]')!, rail.querySelector<HTMLElement>(`[data-offset="${step}"]`)!];
+  }
+
   function move(step: number) {
     const rail = track.current;
     if (!canMove || !rail || drag.current) return;
-    if (animation.current) {
-      queuedSteps.current += step;
+    if (motions.current.length) { queuedSteps.current += step; return; }
+    const direction = step || Math.sign(progress.current);
+    if (!direction) {
+      const front = rail.querySelector<HTMLElement>('[data-offset="0"]');
+      front?.style.removeProperty("transform");
+      setNeighbor(0);
       return;
     }
-    const from = displacement.current;
-    if (!step && !from) { setNeighbor(0); return; }
 
+    const from = Math.max(0, progress.current * direction);
+    const to = step === 0 ? 0 : 1;
+    const cards = pair(rail, direction);
     function finish() {
-      const finished = animation.current;
-      animation.current = null;
-      displacement.current = 0;
-      rail!.style.removeProperty("transform");
+      const finished = motions.current;
+      motions.current = [];
+      progress.current = 0;
+      for (const card of cards) {
+        card.style.removeProperty("transform");
+      }
       flushSync(() => {
         if (step) setIndex(i => (Math.min(i, slides.length - 1) + step + slides.length) % slides.length);
         setNeighbor(0);
       });
-      finished?.cancel();
+      for (const motion of finished) motion.cancel();
       if (queuedSteps.current) {
         const next = Math.sign(queuedSteps.current);
         queuedSteps.current -= next;
@@ -103,18 +138,20 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
       }
     }
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
-    if (step) flushSync(() => setNeighbor(step));
-    const destination = rail.querySelector<HTMLElement>(`[data-offset="${step}"]`);
-    if (!destination) { finish(); return; }
-    const to = -destination.offsetLeft;
-    const fraction = Math.min(1, Math.abs(to - from) / rail.clientWidth);
-    const motion = rail.animate([
-      { transform: `translate3d(${from}px,0,0)`, height: `${rail.offsetHeight}px` },
-      { transform: `translate3d(${to}px,0,0)`, height: `${destination.offsetHeight}px` },
-    ], { duration: 175 + fraction * 285, easing: "cubic-bezier(.25,.65,.24,1)", fill: "both" });
-    animation.current = motion;
-    motion.onfinish = finish;
+    if (Math.abs(to - from) < .005 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+    const timing: KeyframeAnimationOptions = {
+      duration: 180 + 340 * Math.abs(to - from),
+      easing: from ? "cubic-bezier(.18,.7,.25,1)" : "cubic-bezier(.33,.05,.18,1)",
+      fill: "both",
+    };
+    // Sample the same poses used by the finger, then let the compositor finish the handoff.
+    const effects = cards.map((card, i) => card.animate(Array.from({ length: 15 }, (_, frame) =>
+      cardPose(i === 0, direction, from + (to - from) * frame / 14)), timing));
+    if (step && cards[0].offsetHeight !== cards[1].offsetHeight) {
+      effects.push(rail.animate([{ height: `${cards[0].offsetHeight}px` }, { height: `${cards[1].offsetHeight}px` }], timing));
+    }
+    motions.current = effects;
+    effects[0].onfinish = finish;
   }
 
   function releaseDrag() {
@@ -130,9 +167,9 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
 
   function startDrag(event: PointerEvent<HTMLElement>) {
     const target = event.target as Element;
-    if (!canMove || animation.current || !event.isPrimary || event.button !== 0 || !event.currentTarget.contains(target)
+    if (!canMove || motions.current.length || !event.isPrimary || event.button !== 0 || !event.currentTarget.contains(target)
       || target.closest("button, a, input, select, textarea")) return;
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, horizontal: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -149,9 +186,14 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
     }
     const rail = track.current;
     if (!rail) return;
-    displacement.current = Math.max(-rail.clientWidth, Math.min(rail.clientWidth, dx));
-    setNeighbor(-Math.sign(dx));
-    rail.style.transform = `translate3d(${displacement.current}px,0,0)`;
+    const direction = -Math.sign(dx) || Math.sign(progress.current);
+    if (!direction) return;
+    const amount = Math.min(1, Math.abs(dx) / rail.clientWidth);
+    progress.current = direction * amount;
+    pair(rail, direction).forEach((card, i) => {
+      const pose = cardPose(i === 0, direction, amount);
+      card.style.transform = pose.transform;
+    });
   }
 
   function finishDrag(event: PointerEvent<HTMLElement>) {
@@ -160,7 +202,9 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     releaseDrag();
-    const commit = Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15;
+    const distance = Math.abs(dx);
+    const speed = distance / Math.max(1, event.timeStamp - start.time);
+    const commit = (distance >= 48 || (distance >= 24 && speed > .45)) && distance > Math.abs(dy) * 1.15;
     move(commit ? -Math.sign(dx) : 0);
   }
 
