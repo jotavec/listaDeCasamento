@@ -1,0 +1,11 @@
+.page { max-width:850px; margin:auto; color:#18354d; }
+.page h1 { margin:0 0 12px; font-size:32px; }
+.page nav { display:flex; flex-wrap:wrap; gap:18px; margin-bottom:28px; }
+.page h2 { margin:24px 0 10px; font-size:19px; }
+.editor { padding:0 18px; background:white; border:1px solid #d6dde1; border-radius:8px; margin:6px 0; }
+.editor summary { cursor:pointer; min-height:46px; padding:12px 0; }
+.editor form,.editor label { display:grid; gap:6px; }
+.editor form { gap:12px; padding:8px 0 20px; }
+.editor input:not([type=checkbox]),.editor textarea { width:100%; padding:9px; border:1px solid #bdc7cc; border-radius:5px; font:inherit; }
+.editor .check { display:flex; align-items:center; }
+.editor button { justify-self:start; padding:10px 16px; background:#17374d; color:white; border:0; border-radius:6px; cursor:pointer; }

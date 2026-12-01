@@ -10,7 +10,7 @@ export default async function AdminDashboard() {
 
   const [{ data: invitations }, { count: giftCount }, reports] = await Promise.all([
     supabase.from("invitations").select("rsvpstatus,maxadults"),
-    supabase.from("gifts").select("id", { count: "exact", head: true }),
+    supabase.from("gift_stories").select("id", { count: "exact", head: true }).eq("published", true),
     loadPaymentReports(supabase).catch(() => null),
   ]);
 

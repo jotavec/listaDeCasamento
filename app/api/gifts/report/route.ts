@@ -17,10 +17,10 @@ export async function POST(request: Request) {
     // This is only a guest's report. Never write confirmation, timestamps or amounts received here.
     // Keep the displayed amount/title/key even if the catalog or destination changed after the Pix was shown.
     const supabase = publicClient();
-    const { data: gift, error: lookupError } = await supabase.from("gifts").select("id").eq("id", p.gift_id).maybeSingle();
+    const { data: gift, error: lookupError } = await supabase.from("gift_checkout_catalog").select("id,is_story").eq("id", p.gift_id).maybeSingle();
     if (lookupError) throw new Error("Catalog lookup unavailable");
     const { error } = await supabase.from("gift_payment_reports").insert({
-      id: p.id, gift_id: gift?.id ?? null, gift_title: p.gift_title.trim(), amount_cents: p.amount_cents,
+      id: p.id, gift_id: gift && !gift.is_story ? gift.id : null, story_id: gift?.is_story ? gift.id : null, gift_title: p.gift_title.trim(), amount_cents: p.amount_cents,
       guest_name: p.guest_name.trim(), payer_name: p.payer_name.trim(), pix_key: p.pix_key,
       reference: p.id.replaceAll("-", "").slice(0, 25),
     });
