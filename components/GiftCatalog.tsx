@@ -10,17 +10,31 @@ import styles from "./GiftCatalog.module.css";
 function StoryMedia({ gift }: { gift: GiftStory }) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const player = video.current;
     if (!player) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame: number | undefined;
+    let paint = 0;
+    const reveal = () => {
+      if (typeof player.requestVideoFrameCallback === "function") {
+        frame = player.requestVideoFrameCallback(() => setFrameReady(true));
+      } else {
+        paint = requestAnimationFrame(() => { paint = requestAnimationFrame(() => setFrameReady(true)); });
+      }
+    };
+    player.addEventListener("playing", reveal, { once: true });
     player.src = `/presentes/v1/${gift.scene_key}.mp4`;
     if (!motion.matches) void player.play().catch(() => {});
     const pauseIfReduced = () => { if (motion.matches) player.pause(); };
     motion.addEventListener("change", pauseIfReduced);
     return () => {
+      player.removeEventListener("playing", reveal);
+      if (frame !== undefined) player.cancelVideoFrameCallback(frame);
+      cancelAnimationFrame(paint);
       motion.removeEventListener("change", pauseIfReduced);
       player.pause();
       player.removeAttribute("src");
@@ -28,9 +42,9 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
     };
   }, [gift.scene_key]);
 
-  if (failed) return <p>A animação não carregou. Você ainda pode escolher este presente.</p>;
+  if (failed) return null;
   return <>
-    <video ref={video} muted loop playsInline preload="auto" poster={`/presentes/capas/${gift.scene_key}.webp`} aria-label={gift.caption}
+    <video ref={video} data-frame-ready={frameReady} muted loop playsInline preload="auto" poster={`/presentes/capas/${gift.scene_key}.webp`} aria-label={gift.caption}
       onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)} />
     <button type="button" className={styles.play}
       aria-label={playing ? "Pausar animação" : "Reproduzir animação"}
@@ -227,10 +241,12 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
             const active = offset === 0;
             return <article key={item.id} className={styles.card} data-offset={offset}
               inert={!active} aria-hidden={active ? undefined : true}>
-              <div className={styles.media}>{inView && (active ? <StoryMedia gift={item} /> :
-                // This small still travels with the incoming card. Its video starts after the slide settles.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/presentes/capas/${item.scene_key}.webp`} alt="" draggable={false} />)}</div>
+              <div className={styles.media}>
+                {/* Keep this same image mounted as the incoming card becomes active. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/presentes/capas/${item.scene_key}.webp`} alt="" draggable={false} loading={active ? "lazy" : "eager"} />
+                {active && inView && <StoryMedia gift={item} />}
+              </div>
               <div className={styles.body}>
                 <div className={styles.meta}><span>{slide.section}</span><span>{position + 1} / {slides.length}</span></div>
                 <h3>{item.title}</h3>
