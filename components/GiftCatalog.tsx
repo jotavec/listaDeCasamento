@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { formatPrice } from "@/lib/gifts/shared";
 import { giftSections, type GiftStory } from "@/lib/gifts/stories";
 import { GiftPayment } from "./GiftPayment";
@@ -29,7 +30,7 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
 
   if (failed) return <p>A animação não carregou. Você ainda pode escolher este presente.</p>;
   return <>
-    <video ref={video} muted loop playsInline preload="auto" aria-label={gift.caption}
+    <video ref={video} muted loop playsInline preload="auto" poster={`/presentes/capas/${gift.scene_key}.webp`} aria-label={gift.caption}
       onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)} />
     <button type="button" className={styles.play}
       aria-label={playing ? "Pausar animação" : "Reproduzir animação"}
@@ -51,36 +52,85 @@ type Drag = { id: number; x: number; y: number; horizontal: boolean };
 
 function GiftCarousel({ slides }: { slides: Slide[] }) {
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
+  const [neighbor, setNeighbor] = useState(0);
   const [inView, setInView] = useState(false);
   const deck = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const displacement = useRef(0);
+  const animation = useRef<Animation | null>(null);
+  const queuedSteps = useRef(0);
   const current = Math.min(index, slides.length - 1);
-  const { gift, section } = slides[current];
+  const { gift } = slides[current];
   const canMove = slides.length > 1;
 
   useEffect(() => {
     if (!deck.current) return;
     const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
     observer.observe(deck.current);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      animation.current?.cancel();
+      animation.current = null;
+    };
   }, []);
 
+  // Both cards ride the same track, so releasing a drag continues from the finger's position.
   function move(step: number) {
-    if (!canMove) return;
-    setDirection(step);
-    setIndex(i => (Math.min(i, slides.length - 1) + step + slides.length) % slides.length);
+    const rail = track.current;
+    if (!canMove || !rail || drag.current) return;
+    if (animation.current) {
+      queuedSteps.current += step;
+      return;
+    }
+    const from = displacement.current;
+    if (!step && !from) { setNeighbor(0); return; }
+
+    function finish() {
+      const finished = animation.current;
+      animation.current = null;
+      displacement.current = 0;
+      rail!.style.removeProperty("transform");
+      flushSync(() => {
+        if (step) setIndex(i => (Math.min(i, slides.length - 1) + step + slides.length) % slides.length);
+        setNeighbor(0);
+      });
+      finished?.cancel();
+      if (queuedSteps.current) {
+        const next = Math.sign(queuedSteps.current);
+        queuedSteps.current -= next;
+        move(next);
+      }
+    }
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+    if (step) flushSync(() => setNeighbor(step));
+    const destination = rail.querySelector<HTMLElement>(`[data-offset="${step}"]`);
+    if (!destination) { finish(); return; }
+    const to = -destination.offsetLeft;
+    const fraction = Math.min(1, Math.abs(to - from) / rail.clientWidth);
+    const motion = rail.animate([
+      { transform: `translate3d(${from}px,0,0)`, height: `${rail.offsetHeight}px` },
+      { transform: `translate3d(${to}px,0,0)`, height: `${destination.offsetHeight}px` },
+    ], { duration: 175 + fraction * 285, easing: "cubic-bezier(.25,.65,.24,1)", fill: "both" });
+    animation.current = motion;
+    motion.onfinish = finish;
   }
 
-  function resetDrag(card: HTMLElement) {
+  function releaseDrag() {
     drag.current = null;
-    card.style.removeProperty("--drag-x");
-    card.removeAttribute("data-dragging");
+    if (track.current) delete track.current.dataset.dragging;
+  }
+
+  function cancelDrag(event: PointerEvent<HTMLElement>) {
+    if (drag.current?.id !== event.pointerId) return;
+    releaseDrag();
+    move(0);
   }
 
   function startDrag(event: PointerEvent<HTMLElement>) {
     const target = event.target as Element;
-    if (!canMove || !event.isPrimary || event.button !== 0 || !event.currentTarget.contains(target)
+    if (!canMove || animation.current || !event.isPrimary || event.button !== 0 || !event.currentTarget.contains(target)
       || target.closest("button, a, input, select, textarea")) return;
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -93,11 +143,15 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
     const dy = event.clientY - start.y;
     if (!start.horizontal) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
-      if (Math.abs(dy) >= Math.abs(dx)) { resetDrag(event.currentTarget); return; }
+      if (Math.abs(dy) >= Math.abs(dx)) { releaseDrag(); return; }
       start.horizontal = true;
-      event.currentTarget.setAttribute("data-dragging", "");
+      if (track.current) track.current.dataset.dragging = "";
     }
-    event.currentTarget.style.setProperty("--drag-x", `${Math.max(-72, Math.min(72, dx * 0.42))}px`);
+    const rail = track.current;
+    if (!rail) return;
+    displacement.current = Math.max(-rail.clientWidth, Math.min(rail.clientWidth, dx));
+    setNeighbor(-Math.sign(dx));
+    rail.style.transform = `translate3d(${displacement.current}px,0,0)`;
   }
 
   function finishDrag(event: PointerEvent<HTMLElement>) {
@@ -105,8 +159,9 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
     if (!start || start.id !== event.pointerId) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    resetDrag(event.currentTarget);
-    if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15) move(dx < 0 ? 1 : -1);
+    releaseDrag();
+    const commit = Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15;
+    move(commit ? -Math.sign(dx) : 0);
   }
 
   return <div ref={deck} className={styles.deck} role="group" aria-roledescription="carrossel"
@@ -118,20 +173,31 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
       }
     }}>
     <div className={styles.stack} data-multiple={canMove}>
-      <article className={styles.card} onPointerDown={startDrag} onPointerMove={followDrag}
-        onPointerUp={finishDrag} onPointerCancel={e => resetDrag(e.currentTarget)}
-        onLostPointerCapture={e => { if (drag.current?.id === e.pointerId) resetDrag(e.currentTarget); }}>
-        <div className={styles.slide} key={gift.id} data-direction={direction}>
-          <div className={styles.media}>{inView && <StoryMedia gift={gift} />}</div>
-          <div className={styles.body}>
-            <div className={styles.meta}><span>{section}</span><span>{current + 1} / {slides.length}</span></div>
-            <h3>{gift.title}</h3>
-            <p className={styles.caption}>{gift.caption}</p>
-            <p className={styles.price}>{formatPrice(gift.price_cents)}</p>
-            <GiftPayment gift={gift} />
-          </div>
+      <div className={styles.window} onPointerDown={startDrag} onPointerMove={followDrag}
+        onPointerUp={finishDrag} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}>
+        <div ref={track} className={styles.track}>
+          {(neighbor ? [0, neighbor] : [0]).map(offset => {
+            const position = (current + offset + slides.length) % slides.length;
+            const slide = slides[position];
+            const item = slide.gift;
+            const active = offset === 0;
+            return <article key={item.id} className={styles.card} data-offset={offset}
+              inert={!active} aria-hidden={active ? undefined : true}>
+              <div className={styles.media}>{inView && (active ? <StoryMedia gift={item} /> :
+                // This small still travels with the incoming card. Its video starts after the slide settles.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/presentes/capas/${item.scene_key}.webp`} alt="" draggable={false} />)}</div>
+              <div className={styles.body}>
+                <div className={styles.meta}><span>{slide.section}</span><span>{position + 1} / {slides.length}</span></div>
+                <h3>{item.title}</h3>
+                <p className={styles.caption}>{item.caption}</p>
+                <p className={styles.price}>{formatPrice(item.price_cents)}</p>
+                <GiftPayment gift={item} />
+              </div>
+            </article>;
+          })}
         </div>
-      </article>
+      </div>
     </div>
     {canMove && <>
       <button className={styles.arrow} data-side="prev" type="button" aria-label="Presente anterior" onClick={() => move(-1)}>
