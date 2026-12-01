@@ -1,29 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { formatPrice } from "@/lib/gifts/shared";
 import { giftSections, type GiftStory } from "@/lib/gifts/stories";
 import { GiftPayment } from "./GiftPayment";
 import styles from "./GiftCatalog.module.css";
 
-const icons: Record<string, string> = {
-  cafe: "M3 8h13v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5Zm13 1h2a3 3 0 0 1 0 6h-2M2 22h18M7 5c-2-2 2-2 0-4m5 4c-2-2 2-2 0-4",
-  jantar: "M5 2v7m3-7v7M2 2v7a3 3 0 0 0 6 0M5 12v10m13 0V2c-3 2-5 7-5 11h5",
-  cantinho: "m2 11 10-8 10 8M5 10v11h14V10m-10 11v-7h6v7",
-  rotina: "M3 5h18v15H3zM3 9h18m-5-2h2m-4 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
-  passeios: "M3 7h18v13H3zM8 7V4h8v3M7 8v11m10-11v11",
-};
-
 function StoryMedia({ gift }: { gift: GiftStory }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     const player = video.current;
     if (!player) return;
-    player.src = `/presentes/v1/${gift.scene_key}.mp4`;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const pauseIfReduced = () => { if (motion.matches) player.pause(); };
+    player.src = `/presentes/v1/${gift.scene_key}.mp4`;
     if (!motion.matches) void player.play().catch(() => {});
+    const pauseIfReduced = () => { if (motion.matches) player.pause(); };
     motion.addEventListener("change", pauseIfReduced);
     return () => {
       motion.removeEventListener("change", pauseIfReduced);
@@ -32,62 +26,135 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
       player.load();
     };
   }, [gift.scene_key]);
-  return <div className={styles.media}>
-    {failed ? <p>A animação não carregou. Você ainda pode escolher este presente.</p>
-      : <video ref={video} controls muted loop playsInline
-        preload="auto" onError={() => setFailed(true)} aria-label={gift.caption} />}
+
+  if (failed) return <p>A animação não carregou. Você ainda pode escolher este presente.</p>;
+  return <>
+    <video ref={video} muted loop playsInline preload="auto" aria-label={gift.caption}
+      onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)} />
+    <button type="button" className={styles.play}
+      aria-label={playing ? "Pausar animação" : "Reproduzir animação"}
+      onClick={() => {
+        const player = video.current;
+        if (!player) return;
+        if (player.paused) void player.play().catch(() => {});
+        else player.pause();
+      }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+        <path d={playing ? "M7 5h3v14H7zm7 0h3v14h-3z" : "M7 4v16l13-8z"} />
+      </svg>
+    </button>
+  </>;
+}
+
+type Slide = { gift: GiftStory; section: string };
+type Drag = { id: number; x: number; y: number; horizontal: boolean };
+
+function GiftCarousel({ slides }: { slides: Slide[] }) {
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(0);
+  const [inView, setInView] = useState(false);
+  const deck = useRef<HTMLDivElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const current = Math.min(index, slides.length - 1);
+  const { gift, section } = slides[current];
+  const canMove = slides.length > 1;
+
+  useEffect(() => {
+    if (!deck.current) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(deck.current);
+    return () => observer.disconnect();
+  }, []);
+
+  function move(step: number) {
+    if (!canMove) return;
+    setDirection(step);
+    setIndex(i => (Math.min(i, slides.length - 1) + step + slides.length) % slides.length);
+  }
+
+  function resetDrag(card: HTMLElement) {
+    drag.current = null;
+    card.style.removeProperty("--drag-x");
+    card.removeAttribute("data-dragging");
+  }
+
+  function startDrag(event: PointerEvent<HTMLElement>) {
+    const target = event.target as Element;
+    if (!canMove || !event.isPrimary || event.button !== 0 || !event.currentTarget.contains(target)
+      || target.closest("button, a, input, select, textarea")) return;
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function followDrag(event: PointerEvent<HTMLElement>) {
+    const start = drag.current;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (!start.horizontal) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+      if (Math.abs(dy) >= Math.abs(dx)) { resetDrag(event.currentTarget); return; }
+      start.horizontal = true;
+      event.currentTarget.setAttribute("data-dragging", "");
+    }
+    event.currentTarget.style.setProperty("--drag-x", `${Math.max(-72, Math.min(72, dx * 0.42))}px`);
+  }
+
+  function finishDrag(event: PointerEvent<HTMLElement>) {
+    const start = drag.current;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    resetDrag(event.currentTarget);
+    if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15) move(dx < 0 ? 1 : -1);
+  }
+
+  return <div ref={deck} className={styles.deck} role="group" aria-roledescription="carrossel"
+    aria-label="Presentes de casamento" tabIndex={canMove ? 0 : undefined}
+    onKeyDown={event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || !event.currentTarget.contains(event.target as Node)) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault(); move(event.key === "ArrowLeft" ? -1 : 1);
+      }
+    }}>
+    <div className={styles.stack} data-multiple={canMove}>
+      <article className={styles.card} onPointerDown={startDrag} onPointerMove={followDrag}
+        onPointerUp={finishDrag} onPointerCancel={e => resetDrag(e.currentTarget)}
+        onLostPointerCapture={e => { if (drag.current?.id === e.pointerId) resetDrag(e.currentTarget); }}>
+        <div className={styles.slide} key={gift.id} data-direction={direction}>
+          <div className={styles.media}>{inView && <StoryMedia gift={gift} />}</div>
+          <div className={styles.body}>
+            <div className={styles.meta}><span>{section}</span><span>{current + 1} / {slides.length}</span></div>
+            <h3>{gift.title}</h3>
+            <p className={styles.caption}>{gift.caption}</p>
+            <p className={styles.price}>{formatPrice(gift.price_cents)}</p>
+            <GiftPayment gift={gift} />
+          </div>
+        </div>
+      </article>
+    </div>
+    {canMove && <>
+      <button className={styles.arrow} data-side="prev" type="button" aria-label="Presente anterior" onClick={() => move(-1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg>
+      </button>
+      <button className={styles.arrow} data-side="next" type="button" aria-label="Próximo presente" onClick={() => move(1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg>
+      </button>
+    </>}
+    <span className={styles.sr} role="status" aria-atomic="true">Presente {current + 1} de {slides.length}. {gift.title}.</span>
   </div>;
 }
 
 export function GiftCatalog({ gifts, unavailable = false }: { gifts: GiftStory[]; unavailable?: boolean }) {
-  const [opened, setOpened] = useState<string | null>(null);
-  const [index, setIndex] = useState(0);
+  const slides = giftSections.flatMap(section => gifts
+    .filter(gift => gift.section_key === section.key)
+    .map(gift => ({ gift, section: section.label })));
   return <section className={`gifts ${styles.catalog}`} id="presentes" aria-labelledby="gifts-heading">
-    <div className={styles.intro}>
-      <p className="section-kicker light">Com carinho</p>
+    <header className={styles.intro}>
       <h2 id="gifts-heading">Lista de presentes</h2>
-      <p>Escolha uma seção e espie a vida que estamos montando juntos. Cada cena é um presente que você pode dar.</p>
-    </div>
-    {unavailable || !gifts.length ? <p className={styles.empty}>{unavailable ? "Não conseguimos carregar a lista. Tente novamente em instantes." : "Estamos preparando nossa lista de presentes."}</p>
-      : <div className={styles.sections}>{giftSections.map(({ key, label }) => {
-        const items = gifts.filter(gift => gift.section_key === key);
-        if (!items.length) return null;
-        const active = opened === key;
-        const current = Math.min(index, items.length - 1);
-        const gift = items[current];
-        return <section className={styles.chapter} key={key}>
-          <h3><button id={`section-${key}`} className={styles.toggle} type="button" aria-expanded={active}
-            aria-controls={`stories-${key}`} onClick={event => {
-              const button = event.currentTarget;
-              setOpened(active ? null : key); setIndex(0);
-              if (!active) requestAnimationFrame(() => {
-                if (button.getBoundingClientRect().top < 72) button.scrollIntoView({ block: "start" });
-              });
-            }}>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d={icons[key]} /></svg>
-            <span className={styles.label}>{label}</span>
-            <span className={styles.count}>{items.length} presentes</span>
-            <span className={styles.sign} aria-hidden="true">{active ? "−" : "+"}</span>
-          </button></h3>
-          <div id={`stories-${key}`} hidden={!active} aria-labelledby={`section-${key}`}>
-            {active && <div className={styles.viewer}>
-              <StoryMedia key={gift.id} gift={gift} />
-              <div className={styles.body}>
-                <div aria-live="polite" aria-atomic="true">
-                  <span className={styles.counter}>Presente {current + 1} de {items.length}</span>
-                  <h4>{gift.title}</h4>
-                  <p className={styles.caption}>{gift.caption}</p>
-                  <p className={styles.price}>{formatPrice(gift.price_cents)}</p>
-                </div>
-                <GiftPayment key={gift.id} gift={gift} />
-                {items.length > 1 && <nav className={styles.pager} aria-label={`Presentes em ${label}`}>
-                  <button type="button" disabled={current === 0} onClick={() => setIndex(current - 1)}>← Anterior</button>
-                  <button type="button" disabled={current === items.length - 1} onClick={() => setIndex(current + 1)}>Próximo →</button>
-                </nav>}
-              </div>
-            </div>}
-          </div>
-        </section>;
-      })}</div>}
+      {slides.length > 1 && <p>Arraste para o lado ou use as setas para ver os {slides.length} presentes.</p>}
+    </header>
+    {unavailable || !slides.length ? <p className={styles.empty}>{unavailable ? "Não conseguimos carregar a lista. Tente novamente em instantes." : "Estamos preparando nossa lista de presentes."}</p>
+      : <GiftCarousel slides={slides} />}
   </section>;
 }
