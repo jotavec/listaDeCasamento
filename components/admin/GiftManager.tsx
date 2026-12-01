@@ -39,16 +39,16 @@ export function GiftManager({ gifts, loadError = false, onSave = saveGift, onDel
   function completed(result: GiftResult) { setMessage(result.message); setEditing(null); setDeleting(null); router.refresh(); }
   return <main className={styles.page}>
     <header className={styles.header}>
-      <div><p className={styles.eyebrow}>PRESENTES</p><h1>Lista de presentes</h1><p>Adicione uma foto, um título e o valor. Ao salvar, o presente aparece no site.</p></div>
+      <div><p className={styles.eyebrow}>PRESENTES</p><h1>Catálogo anterior com fotos</h1><p>Estes presentes fazem parte da lista anterior.</p></div>
       <button className={styles.primary} onClick={() => { setMessage(""); setEditing("new"); }}>+ Novo presente</button>
     </header>
-    <div className={styles.toolbar}><span>{gifts.length} {gifts.length === 1 ? "presente publicado" : "presentes publicados"}</span><Link href="/casamento#presentes" target="_blank" rel="noopener noreferrer">Ver no site ↗</Link></div>
+    <div className={styles.toolbar}><span>{gifts.length} {gifts.length === 1 ? "presente no arquivo" : "presentes no arquivo"}</span><Link href="/admin/presentes">Voltar aos presentes animados</Link></div>
     {message && <p className={styles.success} role="status">{message}</p>}
     {loadError ? <div className={styles.empty} role="alert"><h2>Não foi possível carregar a lista</h2><p>Confira sua conexão e tente novamente.</p><button className={styles.secondary} onClick={() => router.refresh()}>Tentar novamente</button></div>
-      : gifts.length === 0 ? <div className={styles.empty}><span className={styles.emptyIcon} aria-hidden="true">♧</span><h2>Seu primeiro presente começa aqui</h2><p>Monte a lista do jeito de vocês. Cada presente cadastrado fica disponível para os convidados.</p><button className={styles.primary} onClick={() => setEditing("new")}>Cadastrar primeiro presente</button></div>
+      : gifts.length === 0 ? <div className={styles.empty}><span className={styles.emptyIcon} aria-hidden="true">♧</span><h2>Seu primeiro presente começa aqui</h2><p>Monte a lista do jeito de vocês. Os presentes cadastrados aqui ficam no catálogo anterior.</p><button className={styles.primary} onClick={() => setEditing("new")}>Cadastrar primeiro presente</button></div>
       : <div className={styles.grid}>{gifts.map(gift => <article className={styles.card} key={gift.id}>
         <div className={styles.photo}><Image src={imageUrl(gift.image_path)} alt={gift.title} fill sizes="(max-width: 640px) 90vw, (max-width: 1100px) 42vw, 30vw" /></div>
-        <div className={styles.cardBody}><span className={styles.published}>Publicado no site</span><h2>{gift.title}</h2><p className={styles.price}>{formatPrice(gift.price_cents)}</p><div className={styles.cardActions}><button className={styles.secondary} onClick={() => setEditing(gift)} aria-label={`Editar ${gift.title}`}>Editar</button><button className={styles.delete} onClick={() => setDeleting(gift)} aria-label={`Excluir ${gift.title}`}>Excluir</button></div></div>
+        <div className={styles.cardBody}><span className={styles.published}>Lista anterior</span><h2>{gift.title}</h2><p className={styles.price}>{formatPrice(gift.price_cents)}</p><div className={styles.cardActions}><button className={styles.secondary} onClick={() => setEditing(gift)} aria-label={`Editar ${gift.title}`}>Editar</button><button className={styles.delete} onClick={() => setDeleting(gift)} aria-label={`Excluir ${gift.title}`}>Excluir</button></div></div>
       </article>)}</div>}
     {editing && createPortal(<GiftEditor gift={editing === "new" ? null : editing} onClose={closeEditor} onSave={onSave} onComplete={completed} imageUrl={imageUrl} />, document.body)}
     {deleting && createPortal(<DeleteDialog gift={deleting} onClose={closeDelete} onDelete={onDelete} onComplete={completed} />, document.body)}
@@ -87,7 +87,7 @@ function GiftEditor({ gift, onClose, onSave, onComplete, imageUrl }: { gift: Gif
   return <div className={styles.overlay} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <section ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="gift-editor-title" tabIndex={-1}>
       <div className={styles.dialogHeader}><div><p className={styles.eyebrow}>LISTA DE PRESENTES</p><h2 id="gift-editor-title">{gift ? "Editar presente" : "Novo presente"}</h2></div><button type="button" className={styles.close} onClick={close} disabled={busy} aria-label="Fechar">×</button></div>
-      <p className={styles.hint}>Ao salvar, as informações serão publicadas no site.</p>
+      <p className={styles.hint}>As alterações serão salvas no catálogo anterior.</p>
       <form onSubmit={submit} aria-busy={busy}>
         <input type="hidden" name="id" value={gift?.id ?? ""} /><input type="hidden" name="updated_at" value={gift?.updated_at ?? ""} />
         <fieldset disabled={busy}>
@@ -123,7 +123,7 @@ function DeleteDialog({ gift, onClose, onDelete, onComplete }: { gift: Gift; onC
   const close = useCallback(() => { if (!pending.current) onClose(); }, [onClose]);
   const dialogRef = useDialogFocus(true, close);
   return <div className={styles.overlay}><section ref={dialogRef} className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby="gift-delete-title" aria-describedby="gift-delete-description" tabIndex={-1}>
-    <h2 id="gift-delete-title">Excluir presente?</h2><p id="gift-delete-description" className={styles.hint}>“{gift.title}” será removido da lista e do site.</p>
+    <h2 id="gift-delete-title">Excluir presente?</h2><p id="gift-delete-description" className={styles.hint}>“{gift.title}” será removido do catálogo anterior.</p>
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.dialogActions}><button className={styles.secondary} onClick={close} disabled={busy}>Cancelar</button><button className={styles.danger} disabled={busy} onClick={async () => {
       if (pending.current) return;

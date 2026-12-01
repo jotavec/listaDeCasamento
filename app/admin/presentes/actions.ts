@@ -12,6 +12,7 @@ function refreshGifts() {
   updateTag("gifts");
   revalidatePath("/casamento");
   revalidatePath("/admin/presentes");
+  revalidatePath("/admin/presentes/arquivo");
   revalidatePath("/admin");
 }
 
@@ -60,7 +61,7 @@ export async function saveGift(form: FormData): Promise<GiftResult> {
     if (cleanupError) console.error("Gift photo cleanup failed after update");
   }
   refreshGifts();
-  return { ok: true, message: id ? "Presente atualizado no site." : "Presente publicado no site." };
+  return { ok: true, message: id ? "Presente atualizado no catálogo anterior." : "Presente adicionado ao catálogo anterior." };
 }
 
 export async function deleteGift(id: string, version: string): Promise<GiftResult> {
@@ -74,5 +75,25 @@ export async function deleteGift(id: string, version: string): Promise<GiftResul
     if (cleanupError) console.error("Gift photo cleanup failed after deletion");
   }
   refreshGifts();
-  return { ok: true, message: "Presente excluído da lista e do site." };
+  return { ok: true, message: "Presente excluído do catálogo anterior." };
+}
+
+export async function saveStory(_previous: GiftResult | null, form: FormData): Promise<GiftResult> {
+  await requireAdmin();
+  const id = String(form.get("id") ?? "");
+  const version = String(form.get("updated_at") ?? "");
+  const title = String(form.get("title") ?? "").trim();
+  const caption = String(form.get("caption") ?? "").trim();
+  const cents = parsePrice(String(form.get("price") ?? ""));
+  if (!uuid.test(id) || !version || title.length < 2 || title.length > 120
+    || !caption || caption.length > 320 || cents === null) {
+    return { ok: false, message: "Confira o título, a legenda e o valor." };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("gift_stories")
+    .update({ title, caption, price_cents: cents, published: form.get("published") === "on" })
+    .eq("id", id).eq("updated_at", version).select("id").maybeSingle();
+  if (error || !data) return { ok: false, message: "Não foi possível salvar. Atualize a página para conferir a versão mais recente." };
+  refreshGifts();
+  return { ok: true, message: "Alterações salvas." };
 }

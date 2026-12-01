@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     const supabase = publicClient();
     const [{ data: gift, error: giftError }, { data: settings, error: settingsError }] = await Promise.all([
-      supabase.from("gifts").select("id,title,price_cents").eq("id", gift_id).single(),
+      supabase.from("gift_checkout_catalog").select("id,title,price_cents").eq("id", gift_id).single(),
       supabase.from("pix_settings").select("pix_key,receiver_name,receiver_city").eq("id", true).eq("enabled", true).maybeSingle(),
     ]);
     if (giftError || !gift) return NextResponse.json({ error: "Este presente não está disponível. Atualize a lista." }, { status: 404 });

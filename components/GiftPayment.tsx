@@ -8,6 +8,7 @@ import { Monogram } from "./Monogram";
 import { useDialogFocus } from "./useDialogFocus";
 import styles from "./GiftPayment.module.css";
 
+type PayableGift = Pick<Gift, "id" | "title" | "price_cents">;
 type SavedPayment = { payment: PixPayment; reported: boolean };
 function readSaved(giftId: string): SavedPayment | null {
   try {
@@ -21,7 +22,7 @@ function remember(payment: PixPayment, reported: boolean) {
   try { sessionStorage.setItem(`wedding-pix:${payment.gift_id}`, JSON.stringify({ payment, reported })); } catch { /* Payment remains usable when storage is unavailable. */ }
 }
 
-export function GiftPayment({ gift }: { gift: Gift }) {
+export function GiftPayment({ gift }: { gift: PayableGift }) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<SavedPayment | null>(null);
   return <>
@@ -30,7 +31,7 @@ export function GiftPayment({ gift }: { gift: Gift }) {
   </>;
 }
 
-function PaymentDialog({ gift, saved, onClose }: { gift: Gift; saved: SavedPayment | null; onClose: () => void }) {
+function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: SavedPayment | null; onClose: () => void }) {
   const [payment, setPayment] = useState<PixPayment | null>(saved?.payment ?? null);
   const [reported, setReported] = useState(saved?.reported ?? false);
   const [busy, setBusy] = useState(false);
