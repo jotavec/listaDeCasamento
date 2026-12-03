@@ -26,7 +26,9 @@ export function GiftPayment({ gift }: { gift: PayableGift }) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<SavedPayment | null>(null);
   return <>
-    <button className={styles.present} onClick={() => { setSaved(readSaved(gift.id)); setOpen(true); }}>Presentear</button>
+    <button className={styles.present} onClick={() => { const previous = readSaved(gift.id);
+      const amount = previous?.payment.amount_cents;
+      setSaved(previous?.reported || amount === gift.price_cents || (gift.allows_half && amount === gift.price_cents / 2) ? previous : null); setOpen(true); }}>Presentear</button>
     {open && createPortal(<PaymentDialog gift={gift} saved={saved} onClose={() => setOpen(false)} />, document.body)}
   </>;
 }
@@ -34,7 +36,7 @@ export function GiftPayment({ gift }: { gift: PayableGift }) {
 function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: SavedPayment | null; onClose: () => void }) {
   const [payment, setPayment] = useState<PixPayment | null>(saved?.payment ?? null);
   const [reported, setReported] = useState(saved?.reported ?? false);
-  const [share, setShare] = useState("full");
+  const [share, setShare] = useState<"full" | "half" | null>(gift.allows_half ? null : "full");
   const selectedAmount = share === "half" ? gift.price_cents / 2 : gift.price_cents;
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -70,7 +72,8 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
       const response = await fetch("/api/gifts/pix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gift_id: gift.id, share, guest_name: form.get("guest_name"), payer_name: form.get("payer_name") ?? "" }) });
       const body = await response.json();
       if (!response.ok) { setError(body.error ?? "Não foi possível abrir o Pix."); return; }
-      setPayment(body.payment); remember(body.payment, false);
+      const prepared = { ...body.payment, guest_note: String(form.get("guest_note") ?? "").trim() };
+      setPayment(prepared); remember(prepared, false);
     } catch { setError("Não foi possível abrir o Pix. Confira sua conexão e tente novamente."); }
     finally { locked.current = false; setBusy(false); }
   }
@@ -81,7 +84,7 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
     try {
       const response = await fetch("/api/gifts/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         id: payment.id, gift_id: payment.gift_id, gift_title: payment.gift_title, amount_cents: payment.amount_cents,
-        guest_name: payment.guest_name, payer_name: payment.payer_name, pix_key: payment.pix_key,
+        guest_name: payment.guest_name, payer_name: payment.payer_name, guest_note: payment.guest_note, pix_key: payment.pix_key,
       }) });
       const body = await response.json();
       if (!response.ok) { setError(body.error ?? "Não foi possível enviar seu aviso."); return; }
@@ -107,25 +110,26 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
       </div> : <>
         <header className={styles.giftHeader}>
           <div><p className={styles.eyebrow}>UM PRESENTE PARA A NOSSA HISTÓRIA</p><h2 id="pix-title">{payment?.gift_title ?? gift.title}</h2></div>
-          <p className={styles.price}>{formatPrice(payment?.amount_cents ?? selectedAmount)}</p>
+          {gift.allows_half && !payment ? <fieldset className={styles.amountChoices}>
+            <legend>Escolha o valor do presente</legend>
+            {(["full", "half"] as const).map(option => <label key={option}>
+              <input type="radio" name="gift-share" checked={share === option} disabled={busy} onChange={() => setShare(option)} />
+              <span>{option === "full" ? "Valor integral" : "Uma parcela"}<strong>{formatPrice(option === "full" ? gift.price_cents : gift.price_cents / 2)}</strong></span>
+            </label>)}
+          </fieldset> : <p className={styles.price}>{formatPrice(payment?.amount_cents ?? selectedAmount)}</p>}
         </header>
-        {!payment ? <form className={styles.guestForm} onSubmit={event => { event.preventDefault(); void prepare(new FormData(event.currentTarget)); }}>
-          {gift.allows_half && <>
-            <label htmlFor="pix-share">Como deseja presentear?</label>
-            <select id="pix-share" value={share} disabled={busy} onChange={e => setShare(e.target.value)}>
-              <option value="full">Presente inteiro (2 cotas) · {formatPrice(gift.price_cents)}</option>
-              <option value="half">Uma cota · {formatPrice(gift.price_cents / 2)}</option>
-            </select>
-          </>}
+        {!payment ? share && <form className={styles.guestForm} onSubmit={event => { event.preventDefault(); void prepare(new FormData(event.currentTarget)); }}>
           <p className={styles.hint}>Conte para nós quem está presenteando.</p>
           <label htmlFor="pix-guest">Seu nome completo</label>
           <input id="pix-guest" name="guest_name" required minLength={2} maxLength={120} autoComplete="name" disabled={busy} />
           <label htmlFor="pix-payer">Nome de quem fará o Pix <span>(se for outra pessoa)</span></label>
           <input id="pix-payer" name="payer_name" maxLength={120} autoComplete="off" disabled={busy} placeholder="Deixe em branco se for você" />
+          <label htmlFor="pix-note">Recado para os noivos <span>(opcional)</span></label>
+          <textarea id="pix-note" name="guest_note" rows={3} maxLength={500} disabled={busy} />
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <button className={styles.primary} disabled={busy}>{busy ? "Preparando…" : "Continuar para o Pix"}</button>
         </form> : <div className={styles.paymentBody} data-view={pixView}>
-          {gift.allows_half && <button type="button" className={styles.copy} disabled={busy} onClick={() => setPayment(null)}>Escolher outra cota</button>}
+          {gift.allows_half && <button type="button" className={styles.copy} disabled={busy} onClick={() => { setShare(null); setPayment(null); }}>Escolher outra cota</button>}
           <div className={styles.receiver}><span>PIX PARA</span><strong>{payment.receiver_name}</strong></div>
           <div className={styles.viewSwitch} role="group" aria-label="Como você prefere fazer o Pix?">
             <button type="button" aria-pressed={pixView === "copy"} onClick={() => setPixView("copy")}>Pix Copia e Cola</button>

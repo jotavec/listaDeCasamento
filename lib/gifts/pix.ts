@@ -17,6 +17,7 @@ export type PixPayment = {
   amount_cents: number;
   guest_name: string;
   payer_name: string;
+  guest_note?: string | null;
   pix_key: string;
   receiver_name: string;
   reference: string;
@@ -31,6 +32,7 @@ export type PaymentReport = {
   amount_cents: number;
   guest_name: string;
   payer_name: string;
+  guest_note?: string | null;
   pix_key: string;
   reference: string;
   status: PaymentStatus;
@@ -38,7 +40,7 @@ export type PaymentReport = {
   confirmed_at: string | null;
   updated_at: string;
 };
-export const REPORT_COLUMNS = "id,gift_id,gift_title,amount_cents,guest_name,payer_name,pix_key,reference,status,reported_at,confirmed_at,updated_at";
+export const REPORT_COLUMNS = "id,gift_id,gift_title,amount_cents,guest_name,payer_name,guest_note,pix_key,reference,status,reported_at,confirmed_at,updated_at";
 export const STATUS_LABELS: Record<PaymentStatus, string> = {
   reported: "Pagamento informado",
   confirmed: "Recebimento confirmado",
