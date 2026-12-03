@@ -8,7 +8,7 @@ import { Monogram } from "./Monogram";
 import { useDialogFocus } from "./useDialogFocus";
 import styles from "./GiftPayment.module.css";
 
-type PayableGift = Pick<Gift, "id" | "title" | "price_cents">;
+type PayableGift = Pick<Gift, "id" | "title" | "price_cents"> & { allows_half?: boolean };
 type SavedPayment = { payment: PixPayment; reported: boolean };
 function readSaved(giftId: string): SavedPayment | null {
   try {
@@ -34,6 +34,8 @@ export function GiftPayment({ gift }: { gift: PayableGift }) {
 function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: SavedPayment | null; onClose: () => void }) {
   const [payment, setPayment] = useState<PixPayment | null>(saved?.payment ?? null);
   const [reported, setReported] = useState(saved?.reported ?? false);
+  const [share, setShare] = useState("full");
+  const selectedAmount = share === "half" ? gift.price_cents / 2 : gift.price_cents;
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [error, setError] = useState("");
@@ -65,7 +67,7 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
     if (locked.current) return;
     locked.current = true; setBusy(true); setError("");
     try {
-      const response = await fetch("/api/gifts/pix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gift_id: gift.id, guest_name: form.get("guest_name"), payer_name: form.get("payer_name") ?? "" }) });
+      const response = await fetch("/api/gifts/pix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gift_id: gift.id, share, guest_name: form.get("guest_name"), payer_name: form.get("payer_name") ?? "" }) });
       const body = await response.json();
       if (!response.ok) { setError(body.error ?? "Não foi possível abrir o Pix."); return; }
       setPayment(body.payment); remember(body.payment, false);
@@ -105,9 +107,16 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
       </div> : <>
         <header className={styles.giftHeader}>
           <div><p className={styles.eyebrow}>UM PRESENTE PARA A NOSSA HISTÓRIA</p><h2 id="pix-title">{payment?.gift_title ?? gift.title}</h2></div>
-          <p className={styles.price}>{formatPrice(payment?.amount_cents ?? gift.price_cents)}</p>
+          <p className={styles.price}>{formatPrice(payment?.amount_cents ?? selectedAmount)}</p>
         </header>
         {!payment ? <form className={styles.guestForm} onSubmit={event => { event.preventDefault(); void prepare(new FormData(event.currentTarget)); }}>
+          {gift.allows_half && <>
+            <label htmlFor="pix-share">Como deseja presentear?</label>
+            <select id="pix-share" value={share} disabled={busy} onChange={e => setShare(e.target.value)}>
+              <option value="full">Presente inteiro (2 cotas) · {formatPrice(gift.price_cents)}</option>
+              <option value="half">Uma cota · {formatPrice(gift.price_cents / 2)}</option>
+            </select>
+          </>}
           <p className={styles.hint}>Conte para nós quem está presenteando.</p>
           <label htmlFor="pix-guest">Seu nome completo</label>
           <input id="pix-guest" name="guest_name" required minLength={2} maxLength={120} autoComplete="name" disabled={busy} />
@@ -116,6 +125,7 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <button className={styles.primary} disabled={busy}>{busy ? "Preparando…" : "Continuar para o Pix"}</button>
         </form> : <div className={styles.paymentBody} data-view={pixView}>
+          {gift.allows_half && <button type="button" className={styles.copy} disabled={busy} onClick={() => setPayment(null)}>Escolher outra cota</button>}
           <div className={styles.receiver}><span>PIX PARA</span><strong>{payment.receiver_name}</strong></div>
           <div className={styles.viewSwitch} role="group" aria-label="Como você prefere fazer o Pix?">
             <button type="button" aria-pressed={pixView === "copy"} onClick={() => setPixView("copy")}>Pix Copia e Cola</button>

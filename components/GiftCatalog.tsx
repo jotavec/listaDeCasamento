@@ -252,6 +252,7 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
                 <h3>{item.title}</h3>
                 <p className={styles.caption}>{item.caption}</p>
                 <p className={styles.price}>{formatPrice(item.price_cents)}</p>
+                {item.allows_half && <small>2 cotas de {formatPrice(item.price_cents / 2)}</small>}
                 <GiftPayment gift={item} />
               </div>
             </article>;
