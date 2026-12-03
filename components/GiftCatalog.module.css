@@ -98,18 +98,18 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 7px 2px 0;
+  height: 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 0 0 10px 10px;
   pointer-events: none;
 }
 .stack::before {
+  inset: auto 16px -6px;
   background: #e6dbc8;
-  transform: translate(-5px, 7px) rotate(-.65deg);
 }
 .stack::after {
+  inset: auto 8px -3px;
   background: #f9f3e7;
-  transform: translate(5px, 3px) rotate(.55deg);
 }
 .window {
   --bleed: clamp(24px, 4vw, 48px);
