@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import Image from "next/image";
 import { flushSync } from "react-dom";
 import { formatPrice } from "@/lib/gifts/shared";
 import { giftSections, type GiftStory } from "@/lib/gifts/stories";
@@ -61,7 +62,6 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
   </>;
 }
 
-type Slide = { gift: GiftStory; section: string };
 type Drag = { id: number; x: number; y: number; time: number; horizontal: boolean };
 
 function cardPose(front: boolean, direction: number, progress: number) {
@@ -76,7 +76,7 @@ function cardPose(front: boolean, direction: number, progress: number) {
   };
 }
 
-function GiftCarousel({ slides }: { slides: Slide[] }) {
+function GiftCarousel({ slides }: { slides: GiftStory[] }) {
   const [index, setIndex] = useState(0);
   const [neighbor, setNeighbor] = useState(0);
   const [inView, setInView] = useState(false);
@@ -87,7 +87,7 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
   const motions = useRef<Animation[]>([]);
   const queuedSteps = useRef(0);
   const current = Math.min(index, slides.length - 1);
-  const { gift } = slides[current];
+  const gift = slides[current];
   const canMove = slides.length > 1;
 
   useEffect(() => {
@@ -109,7 +109,7 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
     for (const step of [-1, 1]) {
       const preview = new Image();
       preview.fetchPriority = "low";
-      preview.src = `/presentes/capas/${slides[(current + step + slides.length) % slides.length].gift.scene_key}.webp`;
+      preview.src = `/presentes/capas/${slides[(current + step + slides.length) % slides.length].scene_key}.webp`;
     }
   }, [current, inView, slides]);
 
@@ -222,7 +222,10 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
     move(commit ? -Math.sign(dx) : 0);
   }
 
-  return <div ref={deck} className={styles.deck} role="group" aria-roledescription="carrossel"
+  return <>
+    {inView && <div key={gift.id} className={styles.sceneBackdrop} aria-hidden="true"
+      style={{ backgroundImage: `url(/presentes/capas/${gift.scene_key}.webp)` }} />}
+    <div ref={deck} className={styles.deck} role="group" aria-roledescription="carrossel"
     aria-label="Presentes de casamento" tabIndex={canMove ? 0 : undefined}
     onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey || !event.currentTarget.contains(event.target as Node)) return;
@@ -236,8 +239,7 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
         <div ref={track} className={styles.track}>
           {(neighbor ? [0, neighbor] : [0]).map(offset => {
             const position = (current + offset + slides.length) % slides.length;
-            const slide = slides[position];
-            const item = slide.gift;
+            const item = slides[position];
             const active = offset === 0;
             return <article key={item.id} className={styles.card} data-offset={offset}
               inert={!active} aria-hidden={active ? undefined : true}>
@@ -248,7 +250,6 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
                 {active && inView && <StoryMedia gift={item} />}
               </div>
               <div className={styles.body}>
-                <div className={styles.meta}><span>{slide.section}</span><span>{position + 1} / {slides.length}</span></div>
                 <h3>{item.title}</h3>
                 <p className={styles.caption}>{item.caption}</p>
                 <p className={styles.price}>{formatPrice(item.price_cents)} {item.allows_half && <small>ou uma parcela de {formatPrice(item.price_cents / 2)}</small>}</p>
@@ -267,18 +268,18 @@ function GiftCarousel({ slides }: { slides: Slide[] }) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg>
       </button>
     </>}
-    <span className={styles.sr} role="status" aria-atomic="true">Presente {current + 1} de {slides.length}. {gift.title}.</span>
-  </div>;
+    <span className={styles.sr} role="status" aria-atomic="true">{gift.title}</span>
+  </div></>;
 }
 
 export function GiftCatalog({ gifts, unavailable = false }: { gifts: GiftStory[]; unavailable?: boolean }) {
   const slides = giftSections.flatMap(section => gifts
-    .filter(gift => gift.section_key === section.key)
-    .map(gift => ({ gift, section: section.label })));
+    .filter(gift => gift.section_key === section.key));
   return <section className={`gifts ${styles.catalog}`} id="presentes" aria-labelledby="gifts-heading">
+    <Image src="/heroDesktop.png" alt="" fill sizes="100vw" className="gifts-art" />
     <header className={styles.intro}>
       <h2 id="gifts-heading">Lista de presentes</h2>
-      {slides.length > 1 && <p>Arraste para o lado ou use as setas para ver os {slides.length} presentes.</p>}
+      {slides.length > 1 && <p>Arraste para o lado ou use as setas para ver os presentes.</p>}
     </header>
     {unavailable || !slides.length ? <p className={styles.empty}>{unavailable ? "Não conseguimos carregar a lista. Tente novamente em instantes." : "Estamos preparando nossa lista de presentes."}</p>
       : <GiftCarousel slides={slides} />}
