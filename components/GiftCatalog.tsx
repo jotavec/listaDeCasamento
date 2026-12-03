@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import NextImage from "next/image";
+import { getImageProps } from "next/image";
 import { flushSync } from "react-dom";
 import { formatPrice } from "@/lib/gifts/shared";
 import { giftSections, type GiftStory } from "@/lib/gifts/stories";
@@ -63,6 +63,17 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
 }
 
 type Drag = { id: number; x: number; y: number; time: number; horizontal: boolean };
+
+function InvitationBackdrop() {
+  const { props: desktop } = getImageProps({ src: "/heroDesktop.png", alt: "", width: 1672, height: 941, sizes: "100vw" });
+  const { props: mobile } = getImageProps({ src: "/heroMobile.png", alt: "", width: 941, height: 1672, sizes: "100vw" });
+  return <div className={styles.backdrop} aria-hidden="true">
+    <picture className={styles.canvas}>
+      <source media="(max-width: 960px) and (orientation: portrait)" sizes="100vw" srcSet={mobile.srcSet} />
+      <img {...desktop} className={styles.artwork} alt="" />
+    </picture>
+  </div>;
+}
 
 function cardPose(front: boolean, direction: number, progress: number) {
   const rest = 1 - progress;
@@ -286,8 +297,8 @@ export function GiftCatalog({ gifts, unavailable = false, loading = false }: {
   const slides = giftSections.flatMap(section => gifts
     .filter(gift => gift.section_key === section.key));
   return <section className={styles.catalog} id="presentes" aria-labelledby="gifts-heading" aria-busy={loading}>
+    <InvitationBackdrop />
     <header className={styles.intro}>
-      <NextImage src="/heroDesktop.png" alt="" fill sizes="100vw" className={styles.artwork} />
       <div className={styles.introCopy}>
         <h2 id="gifts-heading">Lista de <em>presentes</em></h2>
         {(loading || slides.length > 1) && <p>Arraste para o lado ou use as setas para ver os presentes.</p>}
