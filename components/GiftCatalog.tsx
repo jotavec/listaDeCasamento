@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import Image from "next/image";
+import NextImage from "next/image";
 import { flushSync } from "react-dom";
 import { formatPrice } from "@/lib/gifts/shared";
 import { giftSections, type GiftStory } from "@/lib/gifts/stories";
@@ -276,7 +276,7 @@ export function GiftCatalog({ gifts, unavailable = false }: { gifts: GiftStory[]
   const slides = giftSections.flatMap(section => gifts
     .filter(gift => gift.section_key === section.key));
   return <section className={`gifts ${styles.catalog}`} id="presentes" aria-labelledby="gifts-heading">
-    <Image src="/heroDesktop.png" alt="" fill sizes="100vw" className="gifts-art" />
+    <NextImage src="/heroDesktop.png" alt="" fill sizes="100vw" className="gifts-art" />
     <header className={styles.intro}>
       <h2 id="gifts-heading">Lista de presentes</h2>
       {slides.length > 1 && <p>Arraste para o lado ou use as setas para ver os presentes.</p>}
