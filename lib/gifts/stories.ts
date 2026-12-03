@@ -14,9 +14,14 @@ export type GiftStory = {
   title: string;
   price_cents: number;
   share_count: number;
+  fixed_share_cents: number | null;
   caption: string;
   published: boolean;
   updated_at: string;
 };
 
-export const STORY_COLUMNS = "id,section_key,position,scene_key,title,price_cents,share_count,caption,published,updated_at";
+export function singleShareCents(gift: Pick<GiftStory, "fixed_share_cents" | "price_cents" | "share_count">): number | null {
+  return gift.fixed_share_cents ?? (gift.share_count > 1 ? gift.price_cents / gift.share_count : null);
+}
+
+export const STORY_COLUMNS = "id,section_key,position,scene_key,title,price_cents,share_count,fixed_share_cents,caption,published,updated_at";

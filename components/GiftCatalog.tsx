@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { getImageProps } from "next/image";
 import { flushSync } from "react-dom";
 import { formatPrice } from "@/lib/gifts/shared";
-import { giftSections, type GiftStory } from "@/lib/gifts/stories";
+import { giftSections, singleShareCents, type GiftStory } from "@/lib/gifts/stories";
 import { GiftPayment } from "./GiftPayment";
 import styles from "./GiftCatalog.module.css";
 
@@ -248,6 +248,7 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
           {(neighbor ? [0, neighbor] : [0]).map(offset => {
             const position = (current + offset + slides.length) % slides.length;
             const item = slides[position];
+            const shareCents = singleShareCents(item);
             const active = offset === 0;
             return <article key={item.id} className={styles.card} data-offset={offset}
               inert={!active} aria-hidden={active ? undefined : true}>
@@ -262,12 +263,12 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
                 <p className={styles.caption}>{item.caption}</p>
                 <dl className={styles.prices}>
                   <div>
-                    <dt>{item.share_count > 1 ? "Valor integral" : "Valor do presente"}</dt>
+                    <dt>{shareCents !== null ? "Valor integral" : "Valor do presente"}</dt>
                     <dd>{formatPrice(item.price_cents)}</dd>
                   </div>
-                  {item.share_count > 1 && <div>
+                  {shareCents !== null && <div>
                     <dt>Ou uma parcela</dt>
-                    <dd>{formatPrice(item.price_cents / item.share_count)}</dd>
+                    <dd>{formatPrice(shareCents)}</dd>
                   </div>}
                 </dl>
                 <GiftPayment gift={item} />

@@ -2,13 +2,14 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatPrice, type Gift } from "@/lib/gifts/shared";
+import { singleShareCents, type GiftStory } from "@/lib/gifts/stories";
+import { formatPrice } from "@/lib/gifts/shared";
 import { type PixPayment } from "@/lib/gifts/pix";
 import { Monogram } from "./Monogram";
 import { useDialogFocus } from "./useDialogFocus";
 import styles from "./GiftPayment.module.css";
 
-type PayableGift = Pick<Gift, "id" | "title" | "price_cents"> & { share_count: number };
+type PayableGift = Pick<GiftStory, "id" | "title" | "price_cents" | "share_count" | "fixed_share_cents">;
 type SavedPayment = { payment: PixPayment; reported: boolean };
 function readSaved(giftId: string): SavedPayment | null {
   try {
@@ -29,7 +30,7 @@ export function GiftPayment({ gift }: { gift: PayableGift }) {
   function openGift() {
     const previous = readSaved(gift.id);
     const amount = previous?.payment.amount_cents;
-    const validAmount = amount === gift.price_cents || (gift.share_count > 1 && amount === gift.price_cents / gift.share_count);
+    const validAmount = amount === gift.price_cents || amount === singleShareCents(gift);
     setSaved(previous?.reported || validAmount ? previous : null);
     setOpen(true);
   }
@@ -45,8 +46,8 @@ export function GiftPayment({ gift }: { gift: PayableGift }) {
 function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: SavedPayment | null; onClose: () => void }) {
   const [payment, setPayment] = useState<PixPayment | null>(saved?.payment ?? null);
   const [reported, setReported] = useState(saved?.reported ?? false);
-  const [share, setShare] = useState<"full" | "single" | null>(gift.share_count > 1 ? null : "full");
-  const selectedAmount = share === "single" ? gift.price_cents / gift.share_count : gift.price_cents;
+  const shareCents = singleShareCents(gift);
+  const [share, setShare] = useState<"full" | "single" | null>(shareCents !== null ? null : "full");
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [error, setError] = useState("");
@@ -119,13 +120,13 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
       </div> : <>
         <header className={styles.giftHeader}>
           <h2 id="pix-title">{payment?.gift_title ?? gift.title}</h2>
-          {(payment || gift.share_count === 1) && <p className={styles.price}>{formatPrice(payment?.amount_cents ?? selectedAmount)}</p>}
+          {(payment || shareCents === null) && <p className={styles.price}>{formatPrice(payment?.amount_cents ?? gift.price_cents)}</p>}
         </header>
-        {gift.share_count > 1 && !payment && <fieldset className={styles.amountChoices}>
+        {shareCents !== null && !payment && <fieldset className={styles.amountChoices}>
           <legend>Escolha o valor do presente</legend>
           {(["full", "single"] as const).map(option => <label key={option}>
             <input type="radio" name="gift-share" checked={share === option} disabled={busy} onChange={() => setShare(option)} />
-            <span>{option === "full" ? "Valor integral" : "Uma parcela"}<strong>{formatPrice(option === "full" ? gift.price_cents : gift.price_cents / gift.share_count)}</strong></span>
+            <span>{option === "full" ? "Valor integral" : "Uma parcela"}<strong>{formatPrice(option === "full" ? gift.price_cents : shareCents)}</strong></span>
           </label>)}
         </fieldset>}
         {!payment ? share && <form className={styles.guestForm} onSubmit={event => { event.preventDefault(); void prepare(new FormData(event.currentTarget)); }}>
@@ -138,7 +139,7 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <button className={styles.primary} disabled={busy}>{busy ? "Preparando…" : "Continuar para o Pix"}</button>
         </form> : <div className={styles.paymentBody} data-view={pixView}>
-          {gift.share_count > 1 && <button type="button" className={styles.changeAmount} disabled={busy} onClick={() => { setShare(null); setPayment(null); setCopied(false); }}>Alterar valor</button>}
+          {shareCents !== null && <button type="button" className={styles.changeAmount} disabled={busy} onClick={() => { setShare(null); setPayment(null); setCopied(false); }}>Alterar valor</button>}
           <div className={styles.receiver}><span>PIX PARA</span><strong>{payment.receiver_name}</strong></div>
           <div className={styles.viewSwitch} role="group" aria-label="Como você prefere fazer o Pix?">
             <button type="button" aria-pressed={pixView === "copy"} onClick={() => setPixView("copy")}>Pix Copia e Cola</button>
