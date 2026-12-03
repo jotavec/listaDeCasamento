@@ -262,12 +262,12 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
                 <p className={styles.caption}>{item.caption}</p>
                 <dl className={styles.prices}>
                   <div>
-                    <dt>{item.allows_half ? "Valor integral" : "Valor do presente"}</dt>
+                    <dt>{item.share_count > 1 ? "Valor integral" : "Valor do presente"}</dt>
                     <dd>{formatPrice(item.price_cents)}</dd>
                   </div>
-                  {item.allows_half && <div>
+                  {item.share_count > 1 && <div>
                     <dt>Ou uma parcela</dt>
-                    <dd>{formatPrice(item.price_cents / 2)}</dd>
+                    <dd>{formatPrice(item.price_cents / item.share_count)}</dd>
                   </div>}
                 </dl>
                 <GiftPayment gift={item} />

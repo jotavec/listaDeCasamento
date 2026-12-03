@@ -7,4 +7,4 @@ export const getPublicGifts = unstable_cache(async (): Promise<GiftStory[]> => {
     .select(STORY_COLUMNS).eq("published", true).order("position").order("id");
   if (error) throw new Error("Não foi possível carregar os presentes.");
   return data ?? [];
-}, ["public-gift-stories-v1"], { tags: ["gifts"], revalidate: 60 });
+}, ["public-gift-stories-v2"], { tags: ["gifts"], revalidate: 60 });

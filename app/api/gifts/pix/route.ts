@@ -15,15 +15,17 @@ export async function POST(request: Request) {
   try {
     const supabase = publicClient();
     const [{ data: gift, error: giftError }, { data: settings, error: settingsError }] = await Promise.all([
-      supabase.from("gift_checkout_catalog").select("id,title,price_cents,allows_half").eq("id", gift_id).single(),
+      supabase.from("gift_checkout_catalog").select("id,title,price_cents,share_count").eq("id", gift_id).single(),
       supabase.from("pix_settings").select("pix_key,receiver_name,receiver_city").eq("id", true).eq("enabled", true).maybeSingle(),
     ]);
     if (giftError || !gift) return NextResponse.json({ error: "Este presente não está disponível. Atualize a lista." }, { status: 404 });
     if (settingsError || !settings) return NextResponse.json({ error: "Estamos preparando os dados para receber seu presente. Tente novamente mais tarde." }, { status: 503 });
-    if (share !== "full" && !(share === "half" && gift.allows_half)) {
+    // Older open tabs still send "half" for gifts split in two.
+    const singleShare = share === "single" || (share === "half" && gift.share_count === 2);
+    if (share !== "full" && !(singleShare && gift.share_count > 1)) {
       return NextResponse.json({ error: "Esta opção de cota não está disponível." }, { status: 400 });
     }
-    const amount = share === "half" ? gift.price_cents / 2 : gift.price_cents;
+    const amount = singleShare ? gift.price_cents / gift.share_count : gift.price_cents;
     const id = randomUUID();
     const reference = id.replaceAll("-", "").slice(0, 25);
     const code = makePixCode(settings as PixSettings, amount, reference);

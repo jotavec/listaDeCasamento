@@ -13,10 +13,10 @@ export type GiftStory = {
   scene_key: string;
   title: string;
   price_cents: number;
-  allows_half: boolean;
+  share_count: number;
   caption: string;
   published: boolean;
   updated_at: string;
 };
 
-export const STORY_COLUMNS = "id,section_key,position,scene_key,title,price_cents,allows_half,caption,published,updated_at";
+export const STORY_COLUMNS = "id,section_key,position,scene_key,title,price_cents,share_count,caption,published,updated_at";
