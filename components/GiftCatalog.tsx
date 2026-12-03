@@ -222,10 +222,7 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
     move(commit ? -Math.sign(dx) : 0);
   }
 
-  return <>
-    {inView && <div key={gift.id} className={styles.sceneBackdrop} aria-hidden="true"
-      style={{ backgroundImage: `url(/presentes/capas/${gift.scene_key}.webp)` }} />}
-    <div ref={deck} className={styles.deck} role="group" aria-roledescription="carrossel"
+  return <div ref={deck} className={styles.deck} role="group" aria-roledescription="carrossel"
     aria-label="Presentes de casamento" tabIndex={canMove ? 0 : undefined}
     onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey || !event.currentTarget.contains(event.target as Node)) return;
@@ -252,7 +249,16 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
               <div className={styles.body}>
                 <h3>{item.title}</h3>
                 <p className={styles.caption}>{item.caption}</p>
-                <p className={styles.price}>{formatPrice(item.price_cents)} {item.allows_half && <small>ou uma parcela de {formatPrice(item.price_cents / 2)}</small>}</p>
+                <dl className={styles.prices}>
+                  <div>
+                    <dt>{item.allows_half ? "Valor integral" : "Valor do presente"}</dt>
+                    <dd>{formatPrice(item.price_cents)}</dd>
+                  </div>
+                  {item.allows_half && <div>
+                    <dt>Ou uma parcela</dt>
+                    <dd>{formatPrice(item.price_cents / 2)}</dd>
+                  </div>}
+                </dl>
                 <GiftPayment gift={item} />
               </div>
             </article>;
@@ -269,19 +275,26 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
       </button>
     </>}
     <span className={styles.sr} role="status" aria-atomic="true">{gift.title}</span>
-  </div></>;
+  </div>;
 }
 
-export function GiftCatalog({ gifts, unavailable = false }: { gifts: GiftStory[]; unavailable?: boolean }) {
+export function GiftCatalog({ gifts, unavailable = false, loading = false }: {
+  gifts: GiftStory[];
+  unavailable?: boolean;
+  loading?: boolean;
+}) {
   const slides = giftSections.flatMap(section => gifts
     .filter(gift => gift.section_key === section.key));
-  return <section className={`gifts ${styles.catalog}`} id="presentes" aria-labelledby="gifts-heading">
-    <NextImage src="/heroDesktop.png" alt="" fill sizes="100vw" className="gifts-art" />
+  return <section className={styles.catalog} id="presentes" aria-labelledby="gifts-heading" aria-busy={loading}>
     <header className={styles.intro}>
-      <h2 id="gifts-heading">Lista de presentes</h2>
-      {slides.length > 1 && <p>Arraste para o lado ou use as setas para ver os presentes.</p>}
+      <NextImage src="/heroDesktop.png" alt="" fill sizes="100vw" className={styles.artwork} />
+      <div className={styles.introCopy}>
+        <h2 id="gifts-heading">Lista de <em>presentes</em></h2>
+        {(loading || slides.length > 1) && <p>Arraste para o lado ou use as setas para ver os presentes.</p>}
+      </div>
     </header>
-    {unavailable || !slides.length ? <p className={styles.empty}>{unavailable ? "Não conseguimos carregar a lista. Tente novamente em instantes." : "Estamos preparando nossa lista de presentes."}</p>
-      : <GiftCarousel slides={slides} />}
+    {slides.length > 0 && !unavailable ? <GiftCarousel slides={slides} /> : <p className={styles.empty}>
+      {loading ? "Carregando presentes…" : unavailable ? "Não conseguimos carregar a lista. Tente novamente em instantes." : "Estamos preparando nossa lista de presentes."}
+    </p>}
   </section>;
 }

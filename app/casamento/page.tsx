@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { CountdownSection } from "@/components/CountdownSection";
 import { DetailsSection } from "@/components/DetailsSection";
+import { GiftCatalog } from "@/components/GiftCatalog";
 import { GiftsSection } from "@/components/GiftsSection";
 import { HeroSection } from "@/components/HeroSection";
 import { RsvpSection } from "@/components/RsvpSection";
@@ -15,7 +16,9 @@ export default function Home() {
       <StorySection />
       <CountdownSection />
       <DetailsSection />
-      <Suspense fallback={<section className="gifts" id="presentes"><div className="gifts-card"><h2>Lista de presentes</h2><p>Carregando presentes…</p></div></section>}><GiftsSection /></Suspense>
+      <Suspense fallback={<GiftCatalog gifts={[]} loading />}>
+        <GiftsSection />
+      </Suspense>
       <RsvpSection />
     </main>
   );

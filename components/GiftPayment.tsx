@@ -25,10 +25,19 @@ function remember(payment: PixPayment, reported: boolean) {
 export function GiftPayment({ gift }: { gift: PayableGift }) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<SavedPayment | null>(null);
+
+  function openGift() {
+    const previous = readSaved(gift.id);
+    const amount = previous?.payment.amount_cents;
+    const validAmount = amount === gift.price_cents || (gift.allows_half && amount === gift.price_cents / 2);
+    setSaved(previous?.reported || validAmount ? previous : null);
+    setOpen(true);
+  }
+
   return <>
-    <button className={styles.present} onClick={() => { const previous = readSaved(gift.id);
-      const amount = previous?.payment.amount_cents;
-      setSaved(previous?.reported || amount === gift.price_cents || (gift.allows_half && amount === gift.price_cents / 2) ? previous : null); setOpen(true); }}>Presentear</button>
+    <button type="button" className={styles.present} onClick={openGift}>
+      Presentear <span aria-hidden="true">→</span>
+    </button>
     {open && createPortal(<PaymentDialog gift={gift} saved={saved} onClose={() => setOpen(false)} />, document.body)}
   </>;
 }
@@ -103,23 +112,23 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
         <span className={styles.occasion}>JÉSSICA & JOÃO VÍTOR<small>26 DE MARÇO DE 2027</small></span>
       </div>
       {reported ? <div className={styles.thanks} aria-live="polite">
-        <span className={styles.heart} aria-hidden="true">♡</span><p className={styles.eyebrow}>ESSE CARINHO FICA COM A GENTE</p>
+        <span className={styles.heart} aria-hidden="true">♡</span>
         <h2 id="pix-title">Obrigado pelo carinho!</h2>
         <p>Recebemos seu aviso. Ficamos muito felizes por você fazer parte desse momento.</p>
         <button className={styles.primary} onClick={close}>Voltar para a lista</button>
       </div> : <>
         <header className={styles.giftHeader}>
-          <div><p className={styles.eyebrow}>UM PRESENTE PARA A NOSSA HISTÓRIA</p><h2 id="pix-title">{payment?.gift_title ?? gift.title}</h2></div>
-          {gift.allows_half && !payment ? <fieldset className={styles.amountChoices}>
-            <legend>Escolha o valor do presente</legend>
-            {(["full", "half"] as const).map(option => <label key={option}>
-              <input type="radio" name="gift-share" checked={share === option} disabled={busy} onChange={() => setShare(option)} />
-              <span>{option === "full" ? "Valor integral" : "Uma parcela"}<strong>{formatPrice(option === "full" ? gift.price_cents : gift.price_cents / 2)}</strong></span>
-            </label>)}
-          </fieldset> : <p className={styles.price}>{formatPrice(payment?.amount_cents ?? selectedAmount)}</p>}
+          <h2 id="pix-title">{payment?.gift_title ?? gift.title}</h2>
+          {(payment || !gift.allows_half) && <p className={styles.price}>{formatPrice(payment?.amount_cents ?? selectedAmount)}</p>}
         </header>
+        {gift.allows_half && !payment && <fieldset className={styles.amountChoices}>
+          <legend>Escolha o valor do presente</legend>
+          {(["full", "half"] as const).map(option => <label key={option}>
+            <input type="radio" name="gift-share" checked={share === option} disabled={busy} onChange={() => setShare(option)} />
+            <span>{option === "full" ? "Valor integral" : "Uma parcela"}<strong>{formatPrice(option === "full" ? gift.price_cents : gift.price_cents / 2)}</strong></span>
+          </label>)}
+        </fieldset>}
         {!payment ? share && <form className={styles.guestForm} onSubmit={event => { event.preventDefault(); void prepare(new FormData(event.currentTarget)); }}>
-          <p className={styles.hint}>Conte para nós quem está presenteando.</p>
           <label htmlFor="pix-guest">Seu nome completo</label>
           <input id="pix-guest" name="guest_name" required minLength={2} maxLength={120} autoComplete="name" disabled={busy} />
           <label htmlFor="pix-payer">Nome de quem fará o Pix <span>(se for outra pessoa)</span></label>
@@ -129,7 +138,7 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <button className={styles.primary} disabled={busy}>{busy ? "Preparando…" : "Continuar para o Pix"}</button>
         </form> : <div className={styles.paymentBody} data-view={pixView}>
-          {gift.allows_half && <button type="button" className={styles.copy} disabled={busy} onClick={() => { setShare(null); setPayment(null); }}>Escolher outra cota</button>}
+          {gift.allows_half && <button type="button" className={styles.changeAmount} disabled={busy} onClick={() => { setShare(null); setPayment(null); setCopied(false); }}>Alterar valor</button>}
           <div className={styles.receiver}><span>PIX PARA</span><strong>{payment.receiver_name}</strong></div>
           <div className={styles.viewSwitch} role="group" aria-label="Como você prefere fazer o Pix?">
             <button type="button" aria-pressed={pixView === "copy"} onClick={() => setPixView("copy")}>Pix Copia e Cola</button>
@@ -144,7 +153,7 @@ function PaymentDialog({ gift, saved, onClose }: { gift: PayableGift; saved: Sav
               <p>Escaneie com o app do seu banco.</p>
             </div>
             <div className={styles.copyPanel}>
-              <div className={styles.copyHeading}><span className={styles.step} aria-hidden="true">01</span><div><label htmlFor="pix-code">Copie o código Pix</label><p>Cole na opção Pix Copia e Cola do seu banco.</p></div></div>
+              <div className={styles.copyHeading}><div><label htmlFor="pix-code">Copie o código Pix</label><p>Cole na opção Pix Copia e Cola do seu banco.</p></div></div>
               <textarea ref={codeInput} id="pix-code" aria-label="Pix Copia e Cola" value={payment.code} readOnly rows={1} onFocus={event => event.target.select()} />
               <button type="button" className={styles.copy} onClick={async () => {
                 try { await navigator.clipboard.writeText(payment.code); setCopied(true); }
