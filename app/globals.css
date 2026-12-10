@@ -55,15 +55,58 @@ img { max-width:100%; }
 .time-card strong { display:block; color:white; font-family:var(--fontCormorant),serif; font-size:clamp(42px,6vw,78px); font-weight:500; line-height:1.1; font-variant-numeric:tabular-nums; }
 .time-card span { display:block; margin-top:12px; color:white; font-size:12px; letter-spacing:.06em; }
 .details { position:relative; z-index:1; margin-top:-18vw; padding-top:max(70px,calc(18vw - 100px)); background:#fffdf8; }
-.detail-grid { max-width:510px; margin:40px auto 30px; }
+.detail-grid {
+  display:grid;
+  grid-template-columns:minmax(0, 4fr) minmax(0, 5fr);
+  align-items:center;
+  gap:clamp(28px, 5vw, 64px);
+  max-width:960px;
+  margin:40px auto 0;
+  text-align:left;
+}
 .detail-icon { display:block; color:var(--gold); font-family:var(--fontCormorant),serif; font-size:44px; }
 .detail-grid h3 { margin:16px 0; font-family:var(--fontCormorant),serif; font-size:36px; font-weight:500; line-height:1.2; }
-.detail-grid p { color:#596579; font-size:16px; line-height:1.8; }
-.detail-grid button,.gifts-card > button,.rsvp-link { min-height:48px; padding:13px 22px; border:1px solid #b29057; border-radius:6px; color:#775722; background:transparent; font-size:13px; font-weight:600; line-height:1.5; }
+.detail-date { margin:0; font-weight:600; line-height:1.6; }
+.detail-venue { margin:16px 0 0; color:var(--muted); line-height:1.7; }
+.detail-venue strong { display:block; margin-bottom:4px; color:var(--ink); }
+.detail-map { position:relative; margin:0; overflow:hidden; border:1px solid #d7c6a7; border-radius:10px; background:#edeae0; }
+.detail-map-link { display:block; border-radius:inherit; color:var(--navy); text-decoration:none; }
+.detail-map-preview { position:relative; display:block; }
+.detail-map-preview img { display:block; width:100%; height:clamp(240px, 28vw, 320px); object-fit:cover; }
+.detail-map-pin {
+  position:absolute;
+  top:50%;
+  left:50%;
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  border:2px solid #fffdf8;
+  border-radius:50% 50% 50% 0;
+  background:#17394d;
+  box-shadow:0 2px 6px #071a3540;
+  transform:translate(-50%, -120%) rotate(-45deg);
+}
+.detail-map-pin::after { width:8px; height:8px; border-radius:50%; background:var(--gold); content:""; }
+.detail-map-action {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 16px;
+  border-top:1px solid #d7c6a7;
+  background:#fffdf8;
+  font-size:13px;
+  font-weight:600;
+}
+.detail-map-link:hover .detail-map-action { background:#f7f0e2; }
+.detail-map-link:focus-visible { outline-offset:-3px; }
+.detail-map-action span { color:#85632e; font-size:16px; }
+.detail-map-credit { position:absolute; right:5px; bottom:58px; color:#364459; font-size:10px; }
+.detail-map-credit a { display:block; padding:2px 5px; border-radius:3px; background:#fffdf8ed; }
+.gifts-card > button,.rsvp-link { min-height:48px; padding:13px 22px; border:1px solid #b29057; border-radius:6px; color:#775722; background:transparent; font-size:13px; font-weight:600; line-height:1.5; }
 .rsvp-link { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; background:var(--navy); color:white; border-color:var(--navy); }
 .rsvp-link:hover { background:#153657; }
-.dress-note { margin:40px 0 0; font-size:13px; line-height:1.7; color:#596579; }
-.dress-note span { color:#94703b; margin:0 8px; }
 .gifts { position:relative; isolation:isolate; padding:88px 24px; background:var(--navy); }
 .gifts-art { object-fit:cover; z-index:-2; }
 .gifts::before { content:""; position:absolute; inset:0; z-index:-1; background:#041228b8; }
@@ -103,7 +146,8 @@ img { max-width:100%; }
   .time-card span { font-size:11px; letter-spacing:0; margin-top:8px; }
   .time-card:not(:last-child)::after { right:-4px; }
   .details { margin-top:-18vw; padding-top:64px; }
-  .detail-grid { margin-top:28px; }
+  .detail-grid { grid-template-columns:minmax(0, 1fr); max-width:520px; margin-top:28px; text-align:center; }
+  .detail-map-link { text-align:left; }
   .gifts { padding:56px 16px; }
   .gifts-card { padding:36px 20px; }
 }
