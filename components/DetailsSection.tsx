@@ -10,14 +10,28 @@ export function DetailsSection() {
         <div className="detail-copy">
           <p className="section-kicker">Reserve esta data</p>
           <h2 id="details-title">O grande dia</h2>
-          <p className="detail-date">
-            <time dateTime="2027-03-26T17:00:00-03:00">Sexta-feira, 26 de março de 2027, às 17h</time>
-          </p>
-          <p className="detail-venue">
-            <strong>{venue}</strong>
-            Rua Inhanduí, Qd. 15, Lt. 5/7<br />
-            Jardim Califórnia, Goiânia – GO
-          </p>
+          <div className="detail-information">
+            <time className="detail-date" dateTime="2027-03-26T17:00:00-03:00">
+              <span className="detail-day">26</span>
+              <span className="detail-date-copy">
+                <span>Sexta-feira</span>
+                <strong>Março de 2027</strong>
+              </span>
+              <span className="detail-hour">17h</span>
+            </time>
+            <div className="detail-venue">
+              <span className="detail-location-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+                  <path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z" />
+                  <circle cx="12" cy="10" r="2.3" />
+                </svg>
+              </span>
+              <div>
+                <h3>{venue}</h3>
+                <p>Rua Inhanduí, Qd. 15, Lt. 5/7<br />Jardim Califórnia, Goiânia – GO</p>
+              </div>
+            </div>
+          </div>
         </div>
         <div className="detail-map">
           <iframe

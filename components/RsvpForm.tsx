@@ -1,14 +1,15 @@
 "use client";
 
 import { WeddingLink } from "./WeddingMotion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RsvpGuestSearch } from "./RsvpGuestSearch";
+import { RsvpGuide } from "./RsvpGuide";
 import styles from "./RsvpPage.module.css";
 
 type Invitation = { name: string; maxAdults: number; status: string };
 type Child = { id: number; name: string; age: string };
 
-export function RsvpForm() {
+export function RsvpForm({ children: intro }: { children: ReactNode }) {
   const [name, setName] = useState("");
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [attending, setAttending] = useState<boolean | null>(null);
@@ -115,7 +116,9 @@ export function RsvpForm() {
     }
   }
 
-  return (
+  if (finished && attending === true) return <RsvpGuide headingRef={headingRef} />;
+
+  const formPanel = (
     <section className={styles.formPanel} aria-labelledby="rsvp-heading" aria-busy={loading}>
       {!finished && (
         <ol className={styles.steps} aria-label="Etapas da confirmação">
@@ -274,15 +277,20 @@ export function RsvpForm() {
         <div className={styles.finished}>
           <span className={styles.successMark} aria-hidden="true">✓</span>
           <p className={styles.kicker}>Resposta registrada</p>
-          <h2 id="rsvp-heading" ref={headingRef} tabIndex={-1}>{attending ? "Presença confirmada!" : "Obrigado por nos avisar."}</h2>
-          <p className={styles.description}>{attending
-            ? "Estamos muito felizes em celebrar este dia com você. Nos vemos no grande dia!"
-            : "Sentiremos sua falta e agradecemos pelo carinho."}</p>
+          <h2 id="rsvp-heading" ref={headingRef} tabIndex={-1}>Obrigado por nos avisar.</h2>
+          <p className={styles.description}>Sentiremos sua falta e agradecemos pelo carinho.</p>
           <WeddingLink className={styles.primary} href="/casamento#presenca">Voltar ao site <span aria-hidden="true">→</span></WeddingLink>
         </div>
       )}
 
       {error && <div className={styles.error} role="alert" tabIndex={-1} ref={errorRef}>{error}</div>}
     </section>
+  );
+
+  return (
+    <main className={styles.layout}>
+      {intro}
+      {formPanel}
+    </main>
   );
 }

@@ -24,7 +24,7 @@ export default function PresencePage() {
         </div>
       </header>
 
-      <main className={styles.layout}>
+      <RsvpForm>
         <div className={styles.intro}>
           <div className={styles.monogram}><Monogram width={160} tone="color" priority /></div>
           <p className={styles.kicker}>Jéssica & João Vítor</p>
@@ -37,8 +37,7 @@ export default function PresencePage() {
           <p className={styles.date}>26 de março de 2027</p>
         </div>
 
-        <RsvpForm />
-      </main>
+      </RsvpForm>
     </div>
   );
 }
