@@ -57,53 +57,47 @@ img { max-width:100%; }
 .details { position:relative; z-index:1; margin-top:-18vw; padding-top:max(70px,calc(18vw - 100px)); background:#fffdf8; }
 .detail-grid {
   display:grid;
-  grid-template-columns:minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
   align-items:center;
-  gap:clamp(28px, 5vw, 64px);
-  max-width:960px;
-  margin:40px auto 0;
+  gap:clamp(32px, 6vw, 82px);
+  max-width:1100px;
+  margin:0 auto;
   text-align:left;
 }
-.detail-icon { display:block; color:var(--gold); font-family:var(--fontCormorant),serif; font-size:44px; }
-.detail-grid h3 { margin:16px 0; font-family:var(--fontCormorant),serif; font-size:36px; font-weight:500; line-height:1.2; }
-.detail-date { margin:0; font-weight:600; line-height:1.6; }
-.detail-venue { margin:16px 0 0; color:var(--muted); line-height:1.7; }
-.detail-venue strong { display:block; margin-bottom:4px; color:var(--ink); }
-.detail-map { position:relative; margin:0; overflow:hidden; border:1px solid #d7c6a7; border-radius:10px; background:#edeae0; }
-.detail-map-link { display:block; border-radius:inherit; color:var(--navy); text-decoration:none; }
-.detail-map-preview { position:relative; display:block; }
-.detail-map-preview img { display:block; width:100%; height:clamp(240px, 28vw, 320px); object-fit:cover; }
-.detail-map-pin {
-  position:absolute;
-  top:50%;
-  left:50%;
-  display:grid;
-  place-items:center;
-  width:28px;
-  height:28px;
-  border:2px solid #fffdf8;
-  border-radius:50% 50% 50% 0;
-  background:#17394d;
-  box-shadow:0 2px 6px #071a3540;
-  transform:translate(-50%, -120%) rotate(-45deg);
+.detail-copy .section-kicker { margin:0; }
+.detail-copy h2 { margin:8px 0 24px; }
+.detail-date { margin:0; padding-top:18px; border-top:1px solid #d7c6a7; font-weight:600; line-height:1.6; }
+.detail-venue { margin:18px 0 0; color:var(--muted); line-height:1.7; }
+.detail-venue strong { display:block; margin-bottom:4px; color:var(--ink); font-size:17px; }
+.detail-map {
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  border:1px solid #d7c6a7;
+  border-radius:12px;
+  background:#f1eee7;
+  box-shadow:0 12px 30px #071a350c;
 }
-.detail-map-pin::after { width:8px; height:8px; border-radius:50%; background:var(--gold); content:""; }
-.detail-map-action {
+.detail-map iframe { display:block; width:100%; height:clamp(350px, 31vw, 420px); border:0; pointer-events:none; }
+.detail-map-link {
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:12px;
-  padding:14px 16px;
+  min-height:52px;
+  padding:12px 16px;
   border-top:1px solid #d7c6a7;
   background:#fffdf8;
+  color:var(--navy);
   font-size:13px;
   font-weight:600;
+  text-decoration:none;
 }
-.detail-map-link:hover .detail-map-action { background:#f7f0e2; }
-.detail-map-link:focus-visible { outline-offset:-3px; }
-.detail-map-action span { color:#85632e; font-size:16px; }
-.detail-map-credit { position:absolute; right:5px; bottom:58px; color:#364459; font-size:10px; }
-.detail-map-credit a { display:block; padding:2px 5px; border-radius:3px; background:#fffdf8ed; }
+.detail-map-link::before { position:absolute; z-index:1; inset:0; border-radius:12px; content:""; }
+.detail-map-link:hover { background:#f7f0e2; }
+.detail-map-link:focus-visible { outline:none; }
+.detail-map-link:focus-visible::before { outline:3px solid #a77a32; outline-offset:-3px; }
+.detail-map-link span { color:#85632e; font-size:18px; }
 .gifts-card > button,.rsvp-link { min-height:48px; padding:13px 22px; border:1px solid #b29057; border-radius:6px; color:#775722; background:transparent; font-size:13px; font-weight:600; line-height:1.5; }
 .rsvp-link { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; background:var(--navy); color:white; border-color:var(--navy); }
 .rsvp-link:hover { background:#153657; }
@@ -146,8 +140,11 @@ img { max-width:100%; }
   .time-card span { font-size:11px; letter-spacing:0; margin-top:8px; }
   .time-card:not(:last-child)::after { right:-4px; }
   .details { margin-top:-18vw; padding-top:64px; }
-  .detail-grid { grid-template-columns:minmax(0, 1fr); max-width:520px; margin-top:28px; text-align:center; }
-  .detail-map-link { text-align:left; }
+  .detail-grid { grid-template-columns:minmax(0, 1fr); gap:24px; max-width:520px; }
+  .detail-copy h2 { margin-bottom:18px; }
+  .detail-date { padding-top:14px; }
+  .detail-venue { margin-top:14px; }
+  .detail-map iframe { height:clamp(300px, 80vw, 360px); }
   .gifts { padding:56px 16px; }
   .gifts-card { padding:36px 20px; }
 }
