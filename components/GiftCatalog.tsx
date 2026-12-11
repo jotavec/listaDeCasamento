@@ -8,6 +8,11 @@ import { giftSections, singleShareCents, type GiftStory } from "@/lib/gifts/stor
 import { GiftPayment } from "./GiftPayment";
 import styles from "./GiftCatalog.module.css";
 
+function playStory(player: HTMLVideoElement, scene: string) {
+  if (!player.hasAttribute("src")) player.src = `/presentes/v1/${scene}.mp4`;
+  void player.play().catch(() => {});
+}
+
 function StoryMedia({ gift }: { gift: GiftStory }) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -28,8 +33,8 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
       }
     };
     player.addEventListener("playing", reveal, { once: true });
-    player.src = `/presentes/v1/${gift.scene_key}.mp4`;
-    if (!motion.matches) void player.play().catch(() => {});
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (!motion.matches && !connection?.saveData) playStory(player, gift.scene_key);
     const pauseIfReduced = () => { if (motion.matches) player.pause(); };
     motion.addEventListener("change", pauseIfReduced);
     return () => {
@@ -45,14 +50,14 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
 
   if (failed) return null;
   return <>
-    <video ref={video} data-frame-ready={frameReady} muted loop playsInline preload="auto" poster={`/presentes/capas/${gift.scene_key}.webp`} aria-label={gift.caption}
+    <video ref={video} data-frame-ready={frameReady} muted loop playsInline preload="none" poster={`/presentes/capas/${gift.scene_key}.webp`} aria-label={gift.caption}
       onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)} />
     <button type="button" className={styles.play}
       aria-label={playing ? "Pausar animação" : "Reproduzir animação"}
       onClick={() => {
         const player = video.current;
         if (!player) return;
-        if (player.paused) void player.play().catch(() => {});
+        if (player.paused) playStory(player, gift.scene_key);
         else player.pause();
       }}>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
@@ -62,11 +67,11 @@ function StoryMedia({ gift }: { gift: GiftStory }) {
   </>;
 }
 
-type Drag = { id: number; x: number; y: number; time: number; horizontal: boolean };
+type Drag = { id: number; x: number; y: number; time: number; width: number; horizontal: boolean };
 
 function InvitationBackdrop() {
   const { props: desktop } = getImageProps({ src: "/heroDesktop.png", alt: "", width: 1672, height: 941, sizes: "100vw" });
-  const { props: mobile } = getImageProps({ src: "/heroMobile.png", alt: "", width: 941, height: 1672, sizes: "100vw" });
+  const { props: mobile } = getImageProps({ src: "/heroMobile.png", alt: "", width: 941, height: 1672, sizes: "100vw", quality: 65 });
   return <div className={styles.backdrop} aria-hidden="true">
     <picture className={styles.canvas}>
       <source media="(max-width: 960px) and (orientation: portrait)" sizes="100vw" srcSet={mobile.srcSet} />
@@ -192,9 +197,10 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
 
   function startDrag(event: PointerEvent<HTMLElement>) {
     const target = event.target as Element;
-    if (!canMove || motions.current.length || !event.isPrimary || event.button !== 0 || !event.currentTarget.contains(target)
+    const rail = track.current;
+    if (!canMove || !rail || motions.current.length || !event.isPrimary || event.button !== 0 || !event.currentTarget.contains(target)
       || target.closest("button, a, input, select, textarea")) return;
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, horizontal: false };
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, width: rail.clientWidth, horizontal: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -213,7 +219,7 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
     if (!rail) return;
     const direction = -Math.sign(dx) || Math.sign(progress.current);
     if (!direction) return;
-    const amount = Math.min(1, Math.abs(dx) / rail.clientWidth);
+    const amount = Math.min(1, Math.abs(dx) / start.width);
     progress.current = direction * amount;
     pair(rail, direction).forEach((card, i) => {
       const pose = cardPose(i === 0, direction, amount);
@@ -233,7 +239,7 @@ function GiftCarousel({ slides }: { slides: GiftStory[] }) {
     move(commit ? -Math.sign(dx) : 0);
   }
 
-  return <div ref={deck} className={styles.deck} role="group" aria-roledescription="carrossel"
+  return <div ref={deck} className={styles.deck} data-reveal="deck" role="group" aria-roledescription="carrossel"
     aria-label="Presentes de casamento" tabIndex={canMove ? 0 : undefined}
     onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey || !event.currentTarget.contains(event.target as Node)) return;
@@ -301,8 +307,8 @@ export function GiftCatalog({ gifts, unavailable = false, loading = false }: {
     <InvitationBackdrop />
     <header className={styles.intro}>
       <div className={styles.introCopy}>
-        <h2 id="gifts-heading">Lista de <em>presentes</em></h2>
-        {(loading || slides.length > 1) && <p>Arraste para o lado ou use as setas para ver os presentes.</p>}
+        <h2 id="gifts-heading" data-reveal="title">Lista de <em>presentes</em></h2>
+        {(loading || slides.length > 1) && <p data-reveal="caption">Arraste para o lado ou use as setas para ver os presentes.</p>}
       </div>
     </header>
     {slides.length > 0 && !unavailable ? <GiftCarousel slides={slides} /> : <p className={styles.empty}>

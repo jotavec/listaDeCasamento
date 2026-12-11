@@ -54,8 +54,10 @@ img { max-width:100%; }
 .time-card:not(:last-child)::after { content:""; position:absolute; right:-8px; top:15%; height:70%; width:1px; background:#d8b56a99; }
 .time-card strong { display:block; color:white; font-family:var(--fontCormorant),serif; font-size:clamp(42px,6vw,78px); font-weight:500; line-height:1.1; font-variant-numeric:tabular-nums; }
 .time-card span { display:block; margin-top:12px; color:white; font-size:12px; letter-spacing:.06em; }
-.details { position:relative; z-index:1; margin-top:-18vw; padding-top:max(70px,calc(18vw - 100px)); background:#fffdf8; }
+.details { position:relative; margin-top:-18vw; padding-top:max(70px,calc(18vw - 100px)); background:#fffdf8; }
 .detail-grid {
+  position:relative;
+  z-index:3;
   display:grid;
   grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
   align-items:center;
@@ -102,7 +104,8 @@ img { max-width:100%; }
   background:#f1eee7;
   box-shadow:0 12px 30px #071a350c;
 }
-.detail-map iframe { display:block; width:100%; height:clamp(350px, 31vw, 420px); border:0; pointer-events:none; }
+.detail-map-preview { height:clamp(350px, 31vw, 420px); }
+.detail-map iframe { display:block; width:100%; height:100%; border:0; pointer-events:none; }
 .detail-map-link {
   display:flex;
   align-items:center;
@@ -166,7 +169,7 @@ img { max-width:100%; }
   .details { margin-top:-18vw; padding-top:64px; }
   .detail-grid { grid-template-columns:minmax(0, 1fr); gap:24px; max-width:520px; }
   .detail-copy h2 { margin-bottom:18px; }
-  .detail-map iframe { height:clamp(300px, 80vw, 360px); }
+  .detail-map-preview { height:clamp(300px, 80vw, 360px); }
   .gifts { padding:56px 16px; }
   .gifts-card { padding:36px 20px; }
 }

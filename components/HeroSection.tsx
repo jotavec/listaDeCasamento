@@ -2,7 +2,7 @@ import { getImageProps } from "next/image";
 
 export function HeroSection() {
   const { props: desktop } = getImageProps({ src: "/heroDesktop.png", width: 1672, height: 941, alt: "", sizes: "100vw", loading: "eager", fetchPriority: "high" });
-  const { props: mobile } = getImageProps({ src: "/heroMobile.png", width: 941, height: 1672, alt: "", sizes: "100vw" });
+  const { props: mobile } = getImageProps({ src: "/heroMobile.png", width: 941, height: 1672, alt: "", sizes: "100vw", quality: 65 });
   return (
     <section className="hero" id="inicio">
       <picture>

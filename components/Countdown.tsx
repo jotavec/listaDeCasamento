@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const WEDDING_DATE = new Date("2027-03-26T17:00:00-03:00");
 const TIME_LABELS = {
@@ -32,20 +32,46 @@ function getTimeRemaining(): TimeRemaining {
 
 export function Countdown() {
   const [time, setTime] = useState<TimeRemaining>(EMPTY_TIME);
+  const countdown = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const element = countdown.current;
+    if (!element) return;
     const updateCountdown = () => setTime(getTimeRemaining());
+    let timer: number | undefined;
+    let visible = !window.IntersectionObserver;
+
+    function syncTimer() {
+      if (visible && !document.hidden) {
+        if (timer !== undefined) return;
+        updateCountdown();
+        timer = window.setInterval(updateCountdown, 1_000);
+      } else if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+    }
 
     updateCountdown();
-    const timer = window.setInterval(updateCountdown, 1_000);
+    const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncTimer();
+    }) : null;
+    observer?.observe(element);
+    document.addEventListener("visibilitychange", syncTimer);
+    syncTimer();
 
-    return () => window.clearInterval(timer);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncTimer);
+      window.clearInterval(timer);
+    };
   }, []);
 
   return (
-    <div className="countdown" aria-label="Contagem regressiva para o casamento">
+    <div className="countdown" ref={countdown} aria-label="Contagem regressiva para o casamento">
       {Object.entries(time).map(([unit, value]) => (
-        <div className="time-card" key={unit}>
+        <div className="time-card" key={unit} data-reveal="number">
           <strong>{String(value).padStart(2, "0")}</strong>
           <span>{TIME_LABELS[unit as keyof TimeRemaining]}</span>
         </div>

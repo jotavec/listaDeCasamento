@@ -1,3 +1,5 @@
+import { CeremonyMap } from "./CeremonyMap";
+
 const venue = "Igreja Batista Nacional Filadélfia";
 const venueQuery = encodeURIComponent(`${venue}, Rua Inhanduí, Goiânia`);
 const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${venueQuery}&query_place_id=ChIJ72l2Ud7xXpMRTLCxsArdiko`;
@@ -5,12 +7,12 @@ const mapsEmbedUrl = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3821
 
 export function DetailsSection() {
   return (
-    <section className="details" id="detalhes" aria-labelledby="details-title" data-reveal>
+    <section className="details" id="detalhes" aria-labelledby="details-title">
       <div className="detail-grid">
         <div className="detail-copy">
-          <p className="section-kicker">Reserve esta data</p>
-          <h2 id="details-title">O grande dia</h2>
-          <div className="detail-information">
+          <p className="section-kicker" data-reveal="caption">Reserve esta data</p>
+          <h2 id="details-title" data-reveal="title">O grande dia</h2>
+          <div className="detail-information" data-reveal="from-left">
             <time className="detail-date" dateTime="2027-03-26T17:00:00-03:00">
               <span className="detail-day">26</span>
               <span className="detail-date-copy">
@@ -33,15 +35,8 @@ export function DetailsSection() {
             </div>
           </div>
         </div>
-        <div className="detail-map">
-          <iframe
-            src={mapsEmbedUrl}
-            title={`Google Maps da ${venue}`}
-            loading="lazy"
-            referrerPolicy="strict-origin-when-cross-origin"
-            tabIndex={-1}
-            inert
-          />
+        <div className="detail-map" data-reveal="from-right">
+          <CeremonyMap embedUrl={mapsEmbedUrl} venue={venue} />
           <a className="detail-map-link" href={mapsUrl} target="_blank" rel="noopener noreferrer">
             Abrir no Google Maps <span aria-hidden="true">↗</span>
           </a>

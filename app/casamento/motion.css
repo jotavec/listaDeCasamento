@@ -10,6 +10,37 @@ html[data-wedding-transition]::view-transition-group(root) { animation-duration:
 @keyframes wedding-art-arrive { from { scale: 1.035; opacity: .6; } to { scale: 1; opacity: 1; } }
 @keyframes wedding-line-arrive { from { clip-path: inset(0 50%); opacity: 0; } to { clip-path: inset(0); opacity: .9; } }
 @keyframes wedding-menu-arrive { from { opacity: 0; translate: 0 -10px; } to { opacity: 1; translate: 0 0; } }
+@keyframes wedding-assemble {
+  from {
+    opacity: .06;
+    transform: perspective(1000px)
+      translate3d(var(--reveal-x, 0px), var(--reveal-y, var(--reveal-travel)), 0)
+      rotateX(var(--reveal-tilt, 0deg))
+      rotateY(var(--reveal-fold, 0deg))
+      rotateZ(var(--reveal-angle, 0deg))
+      scale(var(--reveal-scale, .96));
+  }
+  68% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wedding-seal {
+  from { opacity: 0; transform: translateY(56px) rotate(-12deg) scale(.56); }
+  78% { opacity: 1; transform: translateY(-5px) rotate(2deg) scale(1.045); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wedding-draw { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes wedding-hero-drift {
+  from { transform: none; }
+  to { transform: translateY(14%) scale(1.16); }
+}
+@keyframes wedding-hero-depart {
+  from { translate: 0 0; opacity: 1; }
+  to { translate: 0 15svh; opacity: .32; }
+}
+@keyframes wedding-paint-drift {
+  from { transform: translateY(-8%) scale(1.08); }
+  to { transform: none; }
+}
 
 .wedding-site .hero-art { animation: wedding-art-arrive 1600ms cubic-bezier(.22,1,.36,1) both; }
 .wedding-site .hero-content .eyebrow { animation: wedding-rise 850ms 100ms both; }
@@ -22,7 +53,9 @@ html[data-wedding-transition]::view-transition-group(root) { animation-duration:
 .wedding-site .scroll { transition: color 200ms, translate 250ms; }
 .wedding-site .scroll:hover { color: #e7c98e; translate: 0 4px; }
 
-.wedding-site .nav-wrap { position: fixed; transition: background 300ms, box-shadow 300ms, height 300ms; }
+.wedding-site { overflow-x: clip; --reveal-travel: clamp(58px, 8vw, 110px); --reveal-sweep: clamp(54px, 9vw, 120px); }
+.wedding-site .page-start { position: absolute; inset: 0 auto auto 0; width: 1px; height: 49px; pointer-events: none; }
+.wedding-site .nav-wrap { position: fixed; transition: background 300ms, box-shadow 300ms; }
 .wedding-site .nav-wrap.is-scrolled { height: 76px; background: #071a35f5; box-shadow: 0 6px 28px #00000018; }
 .wedding-site .nav-wrap nav a { transition: color 200ms, border-color 200ms, background 200ms; }
 .wedding-site .nav-wrap nav a:hover { color: #e7c98e; }
@@ -36,9 +69,112 @@ html[data-wedding-transition]::view-transition-group(root) { animation-duration:
 .wedding-site .menu-button span { transition: rotate 220ms, translate 220ms; }
 .wedding-site .menu-button[aria-expanded=true] span:first-child { rotate: 45deg; translate: 0 4px; }
 .wedding-site .menu-button[aria-expanded=true] span:last-child { rotate: -45deg; translate: 0 -4px; }
+
+.wedding-site .ornament > span { display: inline-block; }
+.wedding-site [data-reveal="caption"] { --reveal-y: 26px; --reveal-end: 26%; }
+.wedding-site [data-reveal="title"] { --reveal-tilt: -18deg; --reveal-scale: .88; --reveal-end: 41%; }
+.wedding-site [data-reveal="ornament"] { --reveal-angle: -155deg; --reveal-y: 24px; --reveal-scale: .18; --reveal-end: 37%; }
+.wedding-site [data-reveal="from-left"] {
+  --reveal-x: calc(-1 * var(--reveal-sweep));
+  --reveal-fold: 15deg;
+  --reveal-angle: -5deg;
+  --reveal-end: 41%;
+}
+.wedding-site [data-reveal="from-right"] {
+  --reveal-x: var(--reveal-sweep);
+  --reveal-fold: -15deg;
+  --reveal-angle: 5deg;
+  --reveal-delay: 80ms;
+  --reveal-end: 48%;
+}
+.wedding-site [data-reveal="unfold"] { --reveal-tilt: -31deg; --reveal-scale: .88; --reveal-end: 42%; }
+.wedding-site [data-reveal="number"] { --reveal-tilt: -32deg; --reveal-scale: .68; --reveal-end: 28%; }
+.wedding-site [data-reveal="number"]:nth-child(2) { --reveal-end: 34%; --reveal-delay: 60ms; }
+.wedding-site [data-reveal="number"]:nth-child(3) { --reveal-end: 40%; --reveal-delay: 120ms; }
+.wedding-site [data-reveal="number"]:nth-child(4) { --reveal-end: 46%; --reveal-delay: 180ms; }
+.wedding-site [data-reveal="deck"] {
+  --reveal-angle: -4deg;
+  --reveal-tilt: -20deg;
+  --reveal-scale: .86;
+  --reveal-end: 31%;
+}
+.wedding-site [data-reveal="seal"] { --reveal-animation: wedding-seal; --reveal-end: 40%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The native timelines follow the finger and do not dispatch a scroll handler. */
+  @supports (animation-timeline: view(block)) and (animation-range: entry 0% cover 42%) {
+    .wedding-site [data-reveal] {
+      animation: var(--reveal-animation, wedding-assemble) 1ms linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% cover var(--reveal-end, 38%);
+    }
+    .wedding-site .hero { view-timeline-name: --wedding-opening; }
+    .wedding-site .hero-art {
+      animation: wedding-hero-drift 1ms linear both;
+      animation-timeline: --wedding-opening;
+      animation-range: exit 0% exit 100%;
+    }
+    .wedding-site .hero-content {
+      animation: wedding-hero-depart 1ms linear both;
+      animation-timeline: --wedding-opening;
+      animation-range: exit 0% exit 85%;
+    }
+    .wedding-site .count-section { view-timeline-name: --wedding-countdown; }
+    .wedding-site .count-art {
+      animation: wedding-paint-drift 1ms linear both;
+      animation-timeline: --wedding-countdown;
+      animation-range: cover;
+    }
+    .wedding-site .nav-wrap::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 2px;
+      background: linear-gradient(90deg, #b18a49, #f7e3b6);
+      transform-origin: left;
+      pointer-events: none;
+      animation: wedding-draw 1ms linear both;
+      animation-timeline: scroll(root block);
+    }
+    .wedding-site .intro blockquote { position: relative; view-timeline-name: --wedding-quote; }
+    .wedding-site .intro blockquote::before,
+    .wedding-site .intro blockquote::after {
+      content: "";
+      position: absolute;
+      inset: -1px 0 auto;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #b18a49, transparent);
+      transform-origin: center;
+      pointer-events: none;
+      animation: wedding-draw 1ms linear both;
+      animation-timeline: --wedding-quote;
+      animation-range: entry 8% cover 42%;
+    }
+    .wedding-site .intro blockquote::after { inset: auto 0 -1px; }
+    .wedding-site .rsvp { view-timeline-name: --wedding-finale; }
+    .wedding-site .rsvp [data-reveal] {
+      animation-timeline: --wedding-finale;
+      animation-range: entry var(--closing-start, 0%) entry var(--closing-end, 67%);
+    }
+    .wedding-site .rsvp [data-reveal="title"] { --closing-start: 10%; --closing-end: 56%; }
+    .wedding-site .rsvp-copy { --closing-start: 21%; --closing-end: 72%; }
+    .wedding-site .rsvp [data-reveal="unfold"] { --closing-start: 33%; --closing-end: 80%; }
+    .wedding-site .rsvp [data-reveal="seal"] { --closing-start: 45%; --closing-end: 96%; }
+    .wedding-site .rsvp .final-date { --closing-start: 66%; --closing-end: 99%; }
+  }
+
+  .wedding-site [data-reveal].is-revealing {
+    animation: var(--reveal-animation, wedding-assemble) 720ms cubic-bezier(.22,1,.36,1) var(--reveal-delay, 0ms) backwards;
+  }
+  .wedding-site [data-reveal]:focus-within { animation: none; }
+}
+
 @media (max-width: 960px) {
   .wedding-site .nav-wrap.is-scrolled { height: 72px; }
   .wedding-site .nav-wrap nav.open { animation: wedding-menu-arrive 250ms ease both; }
+}
+@media (max-width: 760px) {
+  .wedding-site { --reveal-travel: 54px; --reveal-sweep: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .wedding-experience *, .wedding-page-enter { animation: none !important; transition: none !important; }

@@ -12,6 +12,7 @@ const codespaceHost = isCodespaces
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    qualities: [65, 75],
     remotePatterns: [{ protocol: "https", hostname: "tssagqvlllburdncoskm.supabase.co", pathname: "/storage/v1/object/public/gift-images/**" }],
   },
   experimental: {

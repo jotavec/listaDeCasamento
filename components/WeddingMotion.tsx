@@ -50,29 +50,29 @@ export function WeddingMotion({ children }: { children: ReactNode }) {
     });
   }, [router]);
 
-  useEffect(() => () => {
-    active.current?.skipTransition();
-    pending.current?.finish();
-    delete document.documentElement.dataset.weddingTransition;
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stopTransition = () => { if (preference.matches) active.current?.skipTransition(); };
+    preference.addEventListener("change", stopTransition);
+    return () => {
+      preference.removeEventListener("change", stopTransition);
+      active.current?.skipTransition();
+      pending.current?.finish();
+      delete document.documentElement.dataset.weddingTransition;
+    };
   }, []);
 
   useEffect(() => {
     const container = root.current;
-    if (!container || !window.IntersectionObserver) return;
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!container || !window.IntersectionObserver || window.CSS?.supports(
+      "(animation-timeline: view(block)) and (animation-range: entry 0% cover 42%)",
+    )) return;
     const seen = new WeakSet<Element>();
-    const animations = new Set<Animation>();
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(({ target, isIntersecting }) => {
         if (!isIntersecting) return;
         observer.unobserve(target);
-        if (preference.matches || !target.animate) return;
-        const animation = target.animate([
-          { opacity: 0, translate: "0 24px" },
-          { opacity: 1, translate: "0 0" },
-        ], { duration: 650, delay: Number((target as HTMLElement).dataset.revealDelay ?? 0), easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
-        animations.add(animation);
-        void animation.finished.catch(() => {}).finally(() => animations.delete(animation));
+        target.classList.add("is-revealing");
       });
     }, { threshold: 0, rootMargin: "0px 0px -32px 0px" });
     function register(scope: Element) {
@@ -91,18 +91,10 @@ export function WeddingMotion({ children }: { children: ReactNode }) {
       }));
     });
     mutations.observe(container, { childList: true, subtree: true });
-    const stopMotion = () => {
-      if (!preference.matches) return;
-      animations.forEach((animation) => animation.cancel());
-      active.current?.skipTransition();
-    };
-    preference.addEventListener("change", stopMotion);
     register(container);
     return () => {
       observer.disconnect();
       mutations.disconnect();
-      animations.forEach((animation) => animation.cancel());
-      preference.removeEventListener("change", stopMotion);
     };
   }, [pathname]);
 
