@@ -36,17 +36,17 @@ function CountdownValue({ value, previous }: { value: number; previous: number }
   const previousDigits = String(previous).padStart(digits.length, "0").slice(-digits.length);
 
   return (
-    <strong className="time-value">
+    <strong>
       <span className="time-readable">{digits}</span>
       <span className="time-digits" aria-hidden="true">
-        {Array.from(digits, (digit, position) => {
-          const oldDigit = previousDigits[position];
+        {Array.from(digits, (digit, index) => {
+          const previousDigit = previousDigits[index];
+          const rolling = digit !== previousDigit;
+
           return (
-            <span className="time-digit" key={position}>
-              <span className="time-reel" key={digit} data-rolling={digit !== oldDigit}>
-                {digit !== oldDigit && <span className="time-digit-out">{oldDigit}</span>}
-                <span className="time-digit-in">{digit}</span>
-              </span>
+            <span className="time-digit" data-rolling={rolling} key={index}>
+              {rolling && <span className="time-digit-out" key={`old-${previousDigit}`}>{previousDigit}</span>}
+              <span className="time-digit-in" key={digit}>{digit}</span>
             </span>
           );
         })}
@@ -57,7 +57,6 @@ function CountdownValue({ value, previous }: { value: number; previous: number }
 
 export function Countdown() {
   const [reading, setReading] = useState<Reading>({ current: EMPTY_TIME, previous: EMPTY_TIME });
-  const [running, setRunning] = useState(false);
   const countdown = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -74,21 +73,18 @@ export function Countdown() {
       if (visible && !document.hidden) {
         if (timer !== undefined) return;
         updateCountdown(false);
-        setRunning(true);
         timer = window.setInterval(() => updateCountdown(true), 1_000);
       } else if (timer !== undefined) {
         window.clearInterval(timer);
         timer = undefined;
-        setRunning(false);
       }
     }
 
     updateCountdown(false);
     const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => {
-      if (entry.intersectionRatio >= .55) visible = true;
-      if (!entry.isIntersecting) visible = false;
+      visible = entry.isIntersecting;
       syncTimer();
-    }, { threshold: [0, .55] }) : null;
+    }) : null;
     observer?.observe(element);
     document.addEventListener("visibilitychange", syncTimer);
     syncTimer();
@@ -101,11 +97,11 @@ export function Countdown() {
   }, []);
 
   return (
-    <div className="countdown" ref={countdown} data-running={running} aria-label="Contagem regressiva para o casamento">
+    <div className="countdown" ref={countdown} aria-label="Contagem regressiva para o casamento">
       {(Object.keys(TIME_LABELS) as (keyof TimeRemaining)[]).map(unit => (
-        <div className="time-card" key={unit}>
+        <div className="time-card" key={unit} data-reveal="number">
           <CountdownValue value={reading.current[unit]} previous={reading.previous[unit]} />
-          <span className="time-label">{TIME_LABELS[unit]}</span>
+          <span>{TIME_LABELS[unit]}</span>
         </div>
       ))}
     </div>
